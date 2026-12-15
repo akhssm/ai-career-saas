@@ -13,6 +13,7 @@ import {
 dotenv.config();
 
 const ai = new GoogleGenAI({ apiKey: process.env.API_KEY_GEMINI! });
+const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 
 export const analyseResume = TryCatch(
   async (req: AuthenticatedRequest, res) => {
@@ -33,7 +34,7 @@ export const analyseResume = TryCatch(
     }
 
     const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
+      model: GEMINI_MODEL,
       contents: [
         {
           role: "user",
@@ -111,7 +112,7 @@ export const jobMatcher = TryCatch(async (req: AuthenticatedRequest, res) => {
   }
 
   const response = await ai.models.generateContent({
-    model: "gemini-2.5-flash",
+    model: GEMINI_MODEL,
     contents: [{ role: "user", parts }],
   });
 
@@ -179,7 +180,7 @@ export const generateInterview = TryCatch(
     }
 
     const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
+      model: GEMINI_MODEL,
       contents: [{ role: "user", parts }],
     });
 
@@ -245,7 +246,7 @@ export const buildResume = TryCatch(async (req: AuthenticatedRequest, res) => {
   }
 
   const response = await ai.models.generateContent({
-    model: "gemini-2.5-flash",
+    model: GEMINI_MODEL,
     contents: [{ role: "user", parts }],
   });
 
