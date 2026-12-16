@@ -32,7 +32,11 @@ const App = () => {
   const { loading } = useAppData();
 
   if (loading) {
-    return <Loading />;
+    return (
+      <div className="min-h-screen flex flex-col bg-page">
+        <Loading />
+      </div>
+    );
   }
 
   return (

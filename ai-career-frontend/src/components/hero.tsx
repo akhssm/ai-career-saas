@@ -72,13 +72,13 @@ function Hero() {
       >
         <div className="flex flex-col items-center">
           <span
-            className="text-4xl font-black text-gradient"
+            className="text-4xl font-black text-gradient leading-none"
             style={{ fontFamily: "'Syne', sans-serif" }}
           >
             87
-            <span className="text-[10px] text-white/35 uppercase tracking-widest">
-              ATS Score
-            </span>
+          </span>
+          <span className="text-[10px] text-white/35 uppercase tracking-widest mt-1">
+            ATS Score
           </span>
         </div>
         <div className="h-10 w-px bg-white/10" />
@@ -87,7 +87,7 @@ function Hero() {
             ✓ Strong keywords detected
           </span>
           <span className="text-xs text-yellow-400 font-medium">
-            ⚠️ Missing: qauntified impact
+            ⚠️ Missing: quantified impact
           </span>
           <span className="text-xs text-white/40 font-medium">
             3 job matches found

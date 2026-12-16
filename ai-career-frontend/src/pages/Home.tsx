@@ -5,7 +5,7 @@ import Pricing from "../components/pricing";
 
 const Home = () => {
   return (
-    <div className="bg-page">
+    <div className="flex-1">
       <Hero />
       <Features />
       <Pricing />

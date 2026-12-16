@@ -175,7 +175,7 @@ function PlanCTA({
       className={`mt-auto text-center text-sm font-semibold py-3 rounded-xl transition-all duration-200 ${
         highlight
           ? "btn-primary"
-          : "bg-white/6 hover:bg-white/10 boder border-white/10 text-white"
+          : "bg-white/6 hover:bg-white/10 border border-white/10 text-white"
       }`}
       onClick={() => handleSubscribe(plan.price)}
       disabled={loading}
@@ -206,7 +206,7 @@ const Pricing = () => {
         </div>
       </div>
 
-      <div className="grid md:grid-cols-3 gap-6 items-center">
+      <div className="grid md:grid-cols-3 gap-6 items-stretch">
         {plans.map((plan) => (
           <div
             key={plan.name}

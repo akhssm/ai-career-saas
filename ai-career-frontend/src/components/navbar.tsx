@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useAppData } from "../context/AppContext";
-import { Link } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
 import { Menu, X } from "lucide-react";
 
 const NAV_LINKS = [
@@ -14,122 +14,145 @@ const NAV_LINKS = [
   { to: "/history", label: "History" },
 ];
 
+const desktopLinkClass = ({ isActive }: { isActive: boolean }) =>
+  `relative px-3 py-1.5 rounded-lg text-sm font-medium transition-all whitespace-nowrap ${
+    isActive
+      ? "text-white bg-white/8 after:content-[''] after:absolute after:left-2.5 after:right-2.5 after:-bottom-0.5 after:h-0.5 after:rounded-full after:bg-linear-to-r after:from-indigo-400 after:to-emerald-400"
+      : "text-white/60 hover:text-white hover:bg-white/4"
+  }`;
+
+const mobileLinkClass = ({ isActive }: { isActive: boolean }) =>
+  `px-3 py-2 rounded-lg text-sm font-medium transition-all border-l-2 ${
+    isActive
+      ? "text-white bg-white/8 border-indigo-400"
+      : "text-white/60 border-transparent hover:text-white hover:bg-white/4"
+  }`;
+
 const Navbar = () => {
   const [open, setOpen] = useState(false);
   const { isAuth, user } = useAppData();
 
   return (
-    <nav className="fixed top-0 inset-x-0 z-50 flex items-center justify-between px-6 md:px-10 py-4 border-b border-white/6 bg-[#080b14]/80 backdrop-blur-xl">
-      <Link to={"/"} className="flex items-center gap-2.5 shrink-0">
-        <div className="w-8 h-8 rounded-lg bg-linear-to-br from-indigo-500 to-emerald-400 flex caret-indigo-50 justify-center shadow-lg shadow-indigo-500/30 text-2xl">
+    <nav className="fixed top-0 inset-x-0 z-50 flex items-center justify-between gap-4 px-6 md:px-10 py-4 border-b border-white/6 bg-[#080b14]/85 backdrop-blur-xl">
+      <Link to={"/"} className="flex items-center gap-3 shrink-0">
+        <div className="w-9 h-9 rounded-xl bg-linear-to-br from-indigo-500 to-emerald-400 flex items-center justify-center shadow-lg shadow-indigo-500/30 text-xl">
           📚
         </div>
         <span
-          className="font-bold text-lg tracking-tight"
+          className="font-bold text-xl tracking-tight"
           style={{ fontFamily: "'Syne', sans-serif" }}
         >
           Career<span className="text-gradient">AI</span>
         </span>
       </Link>
 
-      <div className="hidden xl:flex items-center gap-5 text-[13px] text-white/55">
+      <div className="hidden lg:flex flex-1 items-center justify-evenly max-w-4xl mx-auto">
         {NAV_LINKS.map((item) => (
-          <Link
-            key={item.to}
-            to={item.to}
-            className="hover:text-white transition-colors"
-          >
+          <NavLink key={item.to} to={item.to} className={desktopLinkClass}>
             {item.label}
-          </Link>
+          </NavLink>
         ))}
       </div>
 
-      <div className="hidden xl:flex items-center gap-3 shrink-0">
+      <div className="hidden lg:flex items-center gap-3 shrink-0">
         {isAuth ? (
-          <Link
+          <NavLink
             to={"/account"}
-            className="flex items-center gap-2 hover:opacity-80 transition-opacity"
+            className={({ isActive }) =>
+              `flex items-center gap-2.5 px-2.5 py-1 rounded-xl transition-all ${
+                isActive
+                  ? "bg-white/10 ring-1 ring-indigo-400/50"
+                  : "hover:bg-white/5"
+              }`
+            }
           >
             <img
               src={user?.image || "/user.png"}
               alt=""
-              className="w-8 h-8 rounded-full object-cover ring-2 ring-white/10"
+              className="w-9 h-9 rounded-full object-cover ring-2 ring-white/10"
             />
-            <span className="text-sm text-white/70">
+            <span className="text-sm font-medium text-white/80">
               {user?.name?.split(" ")[0]}
             </span>
-          </Link>
+          </NavLink>
         ) : (
           <>
-            <Link
-              to={"/login"}
-              className="text-sm text-white/50 hover:text-white transition-colors px-3 py-2"
-            >
+            <NavLink to={"/login"} className={desktopLinkClass}>
               Sign in
-            </Link>
-            <Link
+            </NavLink>
+            <NavLink
               to={"/signup"}
-              className="btn-primary text-sm px-4 py-2 rounded-lg"
+              className={({ isActive }) =>
+                `btn-primary text-sm px-4 py-2 rounded-lg transition-all ${
+                  isActive ? "ring-2 ring-emerald-300/60" : ""
+                }`
+              }
             >
               Sign up
-            </Link>
+            </NavLink>
           </>
         )}
       </div>
 
       {/* mobile view */}
       <button
-        className="xl:hidden text-white/60 hover:text-white"
+        className="lg:hidden text-white/60 hover:text-white cursor-pointer"
         onClick={() => setOpen(!open)}
       >
-        {open ? <X size={20} /> : <Menu size={20} />}
+        {open ? <X size={22} /> : <Menu size={22} />}
       </button>
 
       {open && (
-        <div className="absolute top-full inset-x-0 bg-[#080b14]/95 backdrop-blur-xl border-b border-white/6 flex flex-col gap-4 px-6 py-6 xl:hidden">
+        <div className="absolute top-full inset-x-0 bg-[#080b14]/95 backdrop-blur-xl border-b border-white/6 flex flex-col gap-2 px-6 py-5 lg:hidden">
           {NAV_LINKS.map((item) => (
-            <Link
+            <NavLink
               key={item.to}
               to={item.to}
               onClick={() => setOpen(false)}
-              className="hover:text-white transition-colors"
+              className={mobileLinkClass}
             >
               {item.label}
-            </Link>
+            </NavLink>
           ))}
 
+          <div className="divider-subtle my-1" />
+
           {isAuth ? (
-            <Link
+            <NavLink
               to={"/account"}
               onClick={() => setOpen(false)}
-              className="flex items-center gap-2 hover:opacity-80 transition-opacity"
+              className={({ isActive }) =>
+                `flex items-center gap-2.5 px-3 py-2 rounded-lg transition-all ${
+                  isActive ? "bg-white/8 text-white" : "hover:bg-white/4"
+                }`
+              }
             >
               <img
                 src={user?.image || "/user.png"}
                 alt=""
                 className="w-8 h-8 rounded-full object-cover ring-2 ring-white/10"
               />
-              <span className="text-sm text-white/70">
+              <span className="text-sm text-white/80">
                 {user?.name?.split(" ")[0]}
               </span>
-            </Link>
+            </NavLink>
           ) : (
-            <>
-              <Link
+            <div className="flex flex-col gap-2 pt-1">
+              <NavLink
                 to={"/login"}
                 onClick={() => setOpen(false)}
-                className="text-sm text-white/50 hover:text-white transition-colors px-4 py-2"
+                className={mobileLinkClass}
               >
                 Sign in
-              </Link>
-              <Link
+              </NavLink>
+              <NavLink
                 to={"/signup"}
                 onClick={() => setOpen(false)}
-                className="btn-primary text-sm px-5 py-2 rounded-lg text-center"
+                className="btn-primary text-sm px-5 py-2.5 rounded-lg text-center"
               >
                 Sign up
-              </Link>
-            </>
+              </NavLink>
+            </div>
           )}
         </div>
       )}

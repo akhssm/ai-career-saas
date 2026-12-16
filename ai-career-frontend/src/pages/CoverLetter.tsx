@@ -143,7 +143,7 @@ const CoverLetterPage = () => {
   }
 
   return (
-    <div className="bg-page min-h-screen pt-20 px-4 md:px-8 pb-12">
+    <div className="flex-1 pt-24 px-4 md:px-8 pb-12">
       <div className="max-w-3xl mx-auto flex flex-col gap-4">
         <div className="glass-card p-1.5 flex gap-1.5">
           {(["resume", "manual"] as const).map((m) => (

@@ -1,6 +1,6 @@
 export function PrivacyPage() {
   return (
-    <div className="bg-page min-h-screen pt-28 px-4 md:px-8 pb-16">
+    <div className="flex-1 pt-24 px-4 md:px-8 pb-12">
       <div className="max-w-3xl mx-auto glass-card p-8 flex flex-col gap-4">
         <h1 className="text-2xl font-bold">Privacy Policy</h1>
         <p className="text-sm text-white/60 leading-relaxed">
@@ -21,7 +21,7 @@ export function PrivacyPage() {
 
 export function TermsPage() {
   return (
-    <div className="bg-page min-h-screen pt-28 px-4 md:px-8 pb-16">
+    <div className="flex-1 pt-24 px-4 md:px-8 pb-12">
       <div className="max-w-3xl mx-auto glass-card p-8 flex flex-col gap-4">
         <h1 className="text-2xl font-bold">Terms of Service</h1>
         <p className="text-sm text-white/60 leading-relaxed">
@@ -41,7 +41,7 @@ export function TermsPage() {
 
 export function ContactPage() {
   return (
-    <div className="bg-page min-h-screen pt-28 px-4 md:px-8 pb-16">
+    <div className="flex-1 pt-24 px-4 md:px-8 pb-12">
       <div className="max-w-3xl mx-auto glass-card p-8 flex flex-col gap-4">
         <h1 className="text-2xl font-bold">Contact & Support</h1>
         <p className="text-sm text-white/60 leading-relaxed">

@@ -128,7 +128,7 @@ const Account = () => {
   }
 
   return (
-    <div className="bg-page flex items-start justify-center px-4 pt-28 pb-12">
+    <div className="flex-1 flex items-start justify-center px-4 pt-24 pb-12">
       <div className="w-full max-w-xl flex flex-col gap-5">
         <div className="glass-card p-6 flex items-center gap-4">
           <img

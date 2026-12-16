@@ -67,14 +67,14 @@ const Field = ({
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         rows={3}
-        className="input-field resize-node"
+        className="input-field resize-y"
       />
     ) : (
       <input
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="input-field resize-node"
+        className="input-field"
       />
     )}
   </div>
@@ -225,7 +225,7 @@ const BuildResumePage = () => {
     }
   }
   return (
-    <div className="bg-page min-h-screen pt-20 px-4 md:px-8 pb-12">
+    <div className="flex-1 pt-24 px-4 md:px-8 pb-12">
       <div className="max-w-3xl mx-auto flex flex-col gap-6">
         <div className="glass-card p-1.5 flex gap-1.5">
           {(["manual", "improve"] as const).map((m) => (
@@ -849,7 +849,7 @@ const BuildResumePage = () => {
               </div>
               {result.summary && (
                 <div>
-                  <p className="text-xs text-white/30 uppercase\ tracking-widest mb-2">
+                  <p className="text-xs text-white/30 uppercase tracking-widest mb-2">
                     Summary
                   </p>
                   <p className="text-white/60 text-sm leading-relaxed">
@@ -859,7 +859,7 @@ const BuildResumePage = () => {
               )}
               {result.experience?.length > 0 && (
                 <div>
-                  <p className="text-xs text-white/30 uppercase\ tracking-widest mb-3">
+                  <p className="text-xs text-white/30 uppercase tracking-widest mb-3">
                     Experience
                   </p>
                   {result.experience.map((e, i) => (
@@ -876,7 +876,7 @@ const BuildResumePage = () => {
                         {e.bullets.filter(Boolean).map((b, j) => (
                           <li
                             key={j}
-                            className="text-white/50 text-xs before:content-[-] before:mr-2"
+                            className="text-white/50 text-xs before:content-['•'] before:mr-2 before:text-white/30"
                           >
                             {b}
                           </li>

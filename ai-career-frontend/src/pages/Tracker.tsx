@@ -161,7 +161,7 @@ const TrackerPage = () => {
       : applications.filter((a) => a.status === filter);
 
   return (
-    <div className="bg-page min-h-screen pt-20 px-4 md:px-8 pb-12">
+    <div className="flex-1 pt-24 px-4 md:px-8 pb-12">
       <div className="max-w-5xl mx-auto flex flex-col gap-5">
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div>
