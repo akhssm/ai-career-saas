@@ -28,16 +28,36 @@ export interface Job {
   applyTip: string;
 }
 
+export interface LiveJob {
+  id: number | string;
+  title: string;
+  company: string;
+  location: string;
+  type: string;
+  salary?: string;
+  url: string;
+  publishedAt?: string;
+}
+
 export interface Question {
   id: number;
   question: string;
   hint: string;
   category: string;
 }
+
 export interface InterviewData {
   role: string;
   round: string;
   questions: Question[];
+}
+
+export interface AnswerFeedback {
+  score: number;
+  verdict: string;
+  strengths: string[];
+  improvements: string[];
+  sampleAnswer: string;
 }
 
 export interface Experience {
@@ -48,6 +68,7 @@ export interface Experience {
   endDate: string;
   bullets: string[];
 }
+
 export interface Education {
   degree: string;
   school: string;
@@ -55,11 +76,15 @@ export interface Education {
   year: string;
   gpa: string;
 }
+
 export interface Project {
   name: string;
   description: string;
   link: string;
 }
+
+export type ResumeTemplate = "classic" | "modern" | "executive";
+
 export interface ResumeData {
   name: string;
   email: string;
@@ -78,12 +103,21 @@ export interface ScoreBlock {
   score: number;
   feedback: string;
 }
+
 export interface Suggestion {
   category: string;
   issue: string;
   recommendation: string;
   priority: "high" | "medium" | "low";
 }
+
+export interface JDMatch {
+  score: number;
+  matchedKeywords: string[];
+  missingKeywords: string[];
+  tailoredTips: string[];
+}
+
 export interface Analysis {
   atsScore: number;
   scoreBreakdown: {
@@ -95,4 +129,49 @@ export interface Analysis {
   suggestions: Suggestion[];
   strengths: string[];
   summary: string;
+  jdMatch?: JDMatch;
+}
+
+export interface CoverLetterData {
+  candidateName: string;
+  subject: string;
+  greeting: string;
+  opening: string;
+  bodyParagraphs: string[];
+  closing: string;
+  signOff: string;
+}
+
+export type HistoryType =
+  | "analyse"
+  | "job-matcher"
+  | "interview"
+  | "resume-build"
+  | "cover-letter";
+
+export type HistoryResult =
+  | Analysis
+  | ResumeData
+  | InterviewData
+  | CoverLetterData
+  | { jobs: Job[]; summary: string };
+
+export interface HistoryItem {
+  _id: string;
+  type: HistoryType;
+  title: string;
+  meta?: Record<string, unknown>;
+  result: HistoryResult;
+  createdAt: string;
+}
+
+export interface PaymentRecord {
+  _id: string;
+  orderId: string;
+  paymentId?: string;
+  amount: number;
+  currency: string;
+  durationMonths: number;
+  status: "created" | "paid" | "failed";
+  createdAt: string;
 }

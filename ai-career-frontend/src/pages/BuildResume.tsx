@@ -1,5 +1,11 @@
 import { useRef, useState } from "react";
-import type { Education, Experience, Project, ResumeData } from "../types";
+import type {
+  Education,
+  Experience,
+  Project,
+  ResumeData,
+  ResumeTemplate,
+} from "../types";
 import {
   AlertCircle,
   ChevronDown,
@@ -11,7 +17,7 @@ import {
   Trash,
   Upload,
 } from "lucide-react";
-import { generateResumePDF, toBase64 } from "../utils";
+import { generateResumePDF, getErrorMessage, toBase64 } from "../utils";
 import axios from "axios";
 import { server } from "../main";
 
@@ -33,7 +39,21 @@ const blankEdu = (): Education => ({
 
 const blankProj = (): Project => ({ name: "", description: "", link: "" });
 
-const Field = ({ label, value, onChange, placeholder, textarea }: any) => (
+interface FieldProps {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  textarea?: boolean;
+}
+
+const Field = ({
+  label,
+  value,
+  onChange,
+  placeholder,
+  textarea,
+}: FieldProps) => (
   <div className="flex flex-col gap-1.5">
     <label className="text-xs text-white/30 uppercase tracking-widest">
       {label}
@@ -87,6 +107,7 @@ const BuildResumePage = () => {
   const [mode, setMode] = useState<"manual" | "improve">("manual");
   const [file, setFile] = useState<File | null>(null);
   const [result, setResult] = useState<ResumeData | null>(null);
+  const [template, setTemplate] = useState<ResumeTemplate>("classic");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
@@ -107,7 +128,11 @@ const BuildResumePage = () => {
   const [projects, setProjects] = useState<Project[]>([blankProj()]);
   const [certs, setCerts] = useState("");
 
-  function updateExp(i: number, key: keyof Experience, val: any) {
+  function updateExp<K extends keyof Experience>(
+    i: number,
+    key: K,
+    val: Experience[K]
+  ) {
     setExp((p) => p.map((e, idx) => (idx === i ? { ...e, [key]: val } : e)));
   }
 
@@ -143,7 +168,11 @@ const BuildResumePage = () => {
     }
     setLoading(true);
     try {
-      let payload: any = { mode };
+      const payload: {
+        mode: "manual" | "improve";
+        formData?: Record<string, unknown>;
+        pdfBase64?: string;
+      } = { mode };
       if (mode === "manual") {
         payload.formData = {
           ...basics,
@@ -181,8 +210,8 @@ const BuildResumePage = () => {
       );
 
       setResult(data);
-    } catch (error: any) {
-      setError(error?.response?.data?.message || "Failed to build resume");
+    } catch (error: unknown) {
+      setError(getErrorMessage(error, "Failed to build resume"));
     } finally {
       setLoading(false);
     }
@@ -611,10 +640,56 @@ const BuildResumePage = () => {
 
         {result && !loading && (
           <div className="flex flex-col gap-4">
-            <div className="glass-card p-8 flex flex-col gap-5 font-mono text-sm">
-              <div className="border-b border-white/8 pb-5">
+            <div className="glass-card p-3 flex items-center justify-between flex-wrap gap-2">
+              <span className="text-xs text-white/40 uppercase tracking-widest px-2">
+                Template
+              </span>
+              <div className="flex gap-1.5">
+                {(
+                  [
+                    { id: "classic", label: "Classic ATS" },
+                    { id: "modern", label: "Modern Tech" },
+                    { id: "executive", label: "Executive" },
+                  ] as const
+                ).map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setTemplate(t.id)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                      template === t.id
+                        ? "btn-primary"
+                        : "bg-white/5 text-white/50 hover:text-white"
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div
+              className={`glass-card p-8 flex flex-col gap-5 text-sm ${
+                template === "executive" ? "font-serif" : "font-mono"
+              }`}
+            >
+              <div
+                className={`border-b border-white/8 pb-5 ${
+                  template === "modern"
+                    ? "bg-slate-900/70 -m-8 mb-2 p-8 rounded-t-2xl border-emerald-400/20"
+                    : template === "executive"
+                    ? "text-center border-white/20"
+                    : ""
+                }`}
+              >
                 <h2 className="text-2xl font-bold text-white">{result.name}</h2>
-                <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-white/40 text-xs">
+                <div
+                  className={`flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs ${
+                    template === "modern"
+                      ? "text-emerald-300/80"
+                      : "text-white/40"
+                  } ${template === "executive" ? "justify-center" : ""}`}
+                >
                   {[
                     result.email,
                     result.phone,
@@ -753,10 +828,10 @@ const BuildResumePage = () => {
             </div>
 
             <button
-              onClick={() => generateResumePDF(result)}
+              onClick={() => generateResumePDF(result, template)}
               className="btn-primary py-3.5 rounded-xl text-sm font-semibold flex items-center justify-center gap-2"
             >
-              <Download size={16} /> Download PDF
+              <Download size={16} /> Download PDF ({template})
             </button>
           </div>
         )}

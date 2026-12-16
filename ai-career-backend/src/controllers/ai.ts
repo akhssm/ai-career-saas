@@ -1,10 +1,15 @@
 import { GoogleGenAI } from "@google/genai";
+import axios from "axios";
 import dotenv from "dotenv";
+import { Response } from "express";
 import TryCatch from "../middlewares/trycatch.js";
 import { AuthenticatedRequest } from "../middlewares/isAuth.js";
 import User from "../models/User.js";
+import History, { HistoryType } from "../models/History.js";
 import {
   buildResumePrompt,
+  coverLetterPrompt,
+  evaluateInterviewAnswerPrompt,
   generateInterviewPrompt,
   JobMatcherPrompt,
   ResumeAnalyserPrompt,
@@ -15,66 +20,111 @@ dotenv.config();
 const ai = new GoogleGenAI({ apiKey: process.env.API_KEY_GEMINI! });
 const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 
+function pdfInlinePart(pdfBase64: string) {
+  return {
+    inlineData: {
+      mimeType: "application/pdf",
+      data: pdfBase64.replace(/^data:application\/pdf;base64,/, ""),
+    },
+  };
+}
+
+/**
+ * Shared Gemini JSON request runner that checks user quota, invokes Gemini,
+ * parses JSON safely, updates free-tier usage, and persists history.
+ */
+async function runGeminiJsonRequest(params: {
+  req: AuthenticatedRequest;
+  res: Response;
+  parts: any[];
+  consumeQuota?: boolean;
+  history?: {
+    type: HistoryType;
+    title: string;
+    meta?: Record<string, any>;
+  };
+}) {
+  const { req, res, parts, consumeQuota = true, history } = params;
+
+  const user = await User.findById(req.user?._id);
+  if (!user) {
+    return res.status(401).json({ message: "Unauthorized" });
+  }
+
+  if (consumeQuota && !user.canMakeRequest()) {
+    return res.status(403).json({
+      message: "Upgrade Your plan to continue",
+    });
+  }
+
+  const response = await ai.models.generateContent({
+    model: GEMINI_MODEL,
+    contents: [{ role: "user", parts }],
+  });
+
+  const rawText = response.text?.replace(/```json|```/g, "").trim();
+  if (!rawText) {
+    return res.status(500).json({ message: "Ai returned empty response" });
+  }
+
+  let jsonResponse: any;
+  try {
+    jsonResponse = JSON.parse(rawText);
+  } catch {
+    return res.status(500).json({
+      message: "Ai returned invailed Json",
+      rawResponse: response.text,
+    });
+  }
+
+  if (consumeQuota && !user.hasProAcess()) {
+    user.freeRequestsUsed += 1;
+    await user.save();
+  }
+
+  if (history) {
+    try {
+      await History.create({
+        userId: user._id,
+        type: history.type,
+        title: history.title,
+        meta: history.meta || {},
+        result: jsonResponse,
+      });
+    } catch (err: any) {
+      console.error("Failed to save history:", err?.message);
+    }
+  }
+
+  return res.json(jsonResponse);
+}
+
 export const analyseResume = TryCatch(
   async (req: AuthenticatedRequest, res) => {
-    const { pdfBase64 } = req.body;
-
+    const { pdfBase64, jobDescription, fileName } = req.body;
     if (!pdfBase64) {
-      return res.status(400).json({
-        message: "PDF data is required",
-      });
+      return res.status(400).json({ message: "PDF data is required" });
     }
 
-    const user = await User.findById(req.user?._id);
+    const title = fileName
+      ? `Resume Analysis · ${fileName}`
+      : jobDescription?.trim()
+      ? "ATS + JD Match Analysis"
+      : "Resume ATS Analysis";
 
-    if (!user || !user.canMakeRequest()) {
-      return res.status(403).json({
-        message: "Upgrade Your plan to continue",
-      });
-    }
-
-    const response = await ai.models.generateContent({
-      model: GEMINI_MODEL,
-      contents: [
-        {
-          role: "user",
-          parts: [
-            { text: ResumeAnalyserPrompt },
-            {
-              inlineData: {
-                mimeType: "application/pdf",
-                data: pdfBase64.replace(/^data:application\/pdf;base64,/, ""),
-              },
-            },
-          ],
-        },
+    await runGeminiJsonRequest({
+      req,
+      res,
+      parts: [
+        { text: ResumeAnalyserPrompt(jobDescription) },
+        pdfInlinePart(pdfBase64),
       ],
+      history: {
+        type: "analyse",
+        title,
+        meta: { hasJobDescription: Boolean(jobDescription?.trim()) },
+      },
     });
-
-    const rawText = response.text?.replace(/```json|```/g, "").trim();
-
-    if (!rawText) {
-      return res.status(500).json({
-        message: "Ai returned empty response",
-      });
-    }
-
-    let jsonResponse;
-    try {
-      jsonResponse = JSON.parse(rawText);
-    } catch (error) {
-      return res.status(500).json({
-        message: "Ai returned invailed Json",
-        rawResponse: response.text,
-      });
-    }
-
-    if (!user.hasProAcess()) {
-      user.freeRequestsUsed += 1;
-      await user.save();
-    }
-
-    res.json(jsonResponse);
   }
 );
 
@@ -82,132 +132,72 @@ export const jobMatcher = TryCatch(async (req: AuthenticatedRequest, res) => {
   const { mode, skills, experience, pdfBase64 } = req.body;
 
   if (!mode) return res.status(400).json({ message: "Mode is required" });
-  if (mode === "manual" && (!skills?.length || !experience?.trim()))
-    return res.status(400).json({
-      message: "Skills and experience are required",
-    });
-
-  if (mode === "resume" && !pdfBase64)
-    return res.status(400).json({
-      message: "PDF is required",
-    });
-
-  const user = await User.findById(req.user?._id);
-
-  if (!user || !user.canMakeRequest()) {
-    return res.status(403).json({
-      message: "Upgrade Your plan to continue",
-    });
+  if (mode === "manual" && (!skills?.length || !experience?.trim())) {
+    return res
+      .status(400)
+      .json({ message: "Skills and experience are required" });
+  }
+  if (mode === "resume" && !pdfBase64) {
+    return res.status(400).json({ message: "PDF is required" });
   }
 
   const parts: any[] = [{ text: JobMatcherPrompt(mode, skills, experience) }];
-
   if (mode === "resume") {
-    parts.push({
-      inlineData: {
-        mimeType: "application/pdf",
-        data: pdfBase64.replace(/^data:application\/pdf;base64,/, ""),
-      },
-    });
+    parts.push(pdfInlinePart(pdfBase64));
   }
 
-  const response = await ai.models.generateContent({
-    model: GEMINI_MODEL,
-    contents: [{ role: "user", parts }],
+  const title =
+    mode === "manual" && skills?.length
+      ? `Job Matches · ${skills.slice(0, 3).join(", ")}`
+      : "Job Matches · From Resume";
+
+  await runGeminiJsonRequest({
+    req,
+    res,
+    parts,
+    history: {
+      type: "job-matcher",
+      title,
+      meta: { mode },
+    },
   });
-
-  const rawText = response.text?.replace(/```json|```/g, "").trim();
-
-  if (!rawText) {
-    return res.status(500).json({
-      message: "Ai returned empty response",
-    });
-  }
-
-  let jsonResponse;
-  try {
-    jsonResponse = JSON.parse(rawText);
-  } catch (error) {
-    return res.status(500).json({
-      message: "Ai returned invailed Json",
-      rawResponse: response.text,
-    });
-  }
-
-  if (!user.hasProAcess()) {
-    user.freeRequestsUsed += 1;
-    await user.save();
-  }
-
-  res.json(jsonResponse);
 });
 
 export const generateInterview = TryCatch(
   async (req: AuthenticatedRequest, res) => {
     const { mode, round, skills, experience, pdfBase64 } = req.body;
 
-    if (!mode || !round)
+    if (!mode || !round) {
       return res.status(400).json({ message: "Mode and round are required" });
-    if (mode === "manual" && (!skills?.length || !experience?.trim()))
-      return res.status(400).json({
-        message: "Skills and experience are required",
-      });
-
-    if (mode === "resume" && !pdfBase64)
-      return res.status(400).json({
-        message: "PDF is required",
-      });
-
-    const user = await User.findById(req.user?._id);
-
-    if (!user || !user.canMakeRequest()) {
-      return res.status(403).json({
-        message: "Upgrade Your plan to continue",
-      });
+    }
+    if (mode === "manual" && (!skills?.length || !experience?.trim())) {
+      return res
+        .status(400)
+        .json({ message: "Skills and experience are required" });
+    }
+    if (mode === "resume" && !pdfBase64) {
+      return res.status(400).json({ message: "PDF is required" });
     }
 
     const parts: any[] = [
       { text: generateInterviewPrompt(round, mode, skills, experience) },
     ];
-
     if (mode === "resume") {
-      parts.push({
-        inlineData: {
-          mimeType: "application/pdf",
-          data: pdfBase64.replace(/^data:application\/pdf;base64,/, ""),
-        },
-      });
+      parts.push(pdfInlinePart(pdfBase64));
     }
 
-    const response = await ai.models.generateContent({
-      model: GEMINI_MODEL,
-      contents: [{ role: "user", parts }],
+    await runGeminiJsonRequest({
+      req,
+      res,
+      parts,
+      history: {
+        type: "interview",
+        title: `Interview Prep · ${
+          round === "hr" ? "HR Round" : "Technical Round"
+        }`,
+        meta: { mode, round },
+      },
     });
-
-    const rawText = response.text?.replace(/```json|```/g, "").trim();
-
-    if (!rawText) {
-      return res.status(500).json({
-        message: "Ai returned empty response",
-      });
-    }
-
-    let jsonResponse;
-    try {
-      jsonResponse = JSON.parse(rawText);
-    } catch (error) {
-      return res.status(500).json({
-        message: "Ai returned invailed Json",
-        rawResponse: response.text,
-      });
-    }
-
-    if (!user.hasProAcess()) {
-      user.freeRequestsUsed += 1;
-      await user.save();
-    }
-
-    res.json(jsonResponse);
   }
 );
 
@@ -215,63 +205,147 @@ export const buildResume = TryCatch(async (req: AuthenticatedRequest, res) => {
   const { mode, formData, pdfBase64 } = req.body;
 
   if (!mode) return res.status(400).json({ message: "Mode is required" });
-
-  if (mode === "manual" && !formData)
-    return res.status(400).json({
-      message: "form data is required",
-    });
-
-  if (mode === "improve" && !pdfBase64)
-    return res.status(400).json({
-      message: "PDF is required",
-    });
-
-  const user = await User.findById(req.user?._id);
-
-  if (!user || !user.canMakeRequest()) {
-    return res.status(403).json({
-      message: "Upgrade Your plan to continue",
-    });
+  if (mode === "manual" && !formData) {
+    return res.status(400).json({ message: "form data is required" });
+  }
+  if (mode === "improve" && !pdfBase64) {
+    return res.status(400).json({ message: "PDF is required" });
   }
 
   const parts: any[] = [{ text: buildResumePrompt(mode, formData) }];
-
   if (mode === "improve") {
-    parts.push({
-      inlineData: {
-        mimeType: "application/pdf",
-        data: pdfBase64.replace(/^data:application\/pdf;base64,/, ""),
+    parts.push(pdfInlinePart(pdfBase64));
+  }
+
+  const title =
+    mode === "manual" && formData?.name
+      ? `Resume · ${formData.name}`
+      : "Improved Resume";
+
+  await runGeminiJsonRequest({
+    req,
+    res,
+    parts,
+    history: {
+      type: "resume-build",
+      title,
+      meta: { mode },
+    },
+  });
+});
+
+export const generateCoverLetter = TryCatch(
+  async (req: AuthenticatedRequest, res) => {
+    const {
+      mode,
+      targetRole,
+      company,
+      tone = "Professional",
+      jobDescription,
+      background,
+      pdfBase64,
+    } = req.body;
+
+    if (!mode || !targetRole?.trim() || !company?.trim()) {
+      return res
+        .status(400)
+        .json({ message: "Mode, target role, and company are required" });
+    }
+    if (mode === "manual" && !background?.trim()) {
+      return res
+        .status(400)
+        .json({ message: "Candidate background is required" });
+    }
+    if (mode === "resume" && !pdfBase64) {
+      return res.status(400).json({ message: "PDF is required" });
+    }
+
+    const parts: any[] = [
+      {
+        text: coverLetterPrompt({
+          mode,
+          targetRole: targetRole.trim(),
+          company: company.trim(),
+          tone,
+          jobDescription,
+          background,
+        }),
+      },
+    ];
+
+    if (mode === "resume") {
+      parts.push(pdfInlinePart(pdfBase64));
+    }
+
+    await runGeminiJsonRequest({
+      req,
+      res,
+      parts,
+      history: {
+        type: "cover-letter",
+        title: `Cover Letter · ${targetRole.trim()} at ${company.trim()}`,
+        meta: { targetRole: targetRole.trim(), company: company.trim(), tone },
       },
     });
   }
+);
 
-  const response = await ai.models.generateContent({
-    model: GEMINI_MODEL,
-    contents: [{ role: "user", parts }],
-  });
+export const evaluateInterviewAnswer = TryCatch(
+  async (req: AuthenticatedRequest, res) => {
+    const { question, hint, answer, role } = req.body;
+    if (!question?.trim() || !answer?.trim()) {
+      return res
+        .status(400)
+        .json({ message: "Question and answer are required" });
+    }
 
-  const rawText = response.text?.replace(/```json|```/g, "").trim();
-
-  if (!rawText) {
-    return res.status(500).json({
-      message: "Ai returned empty response",
+    await runGeminiJsonRequest({
+      req,
+      res,
+      consumeQuota: false,
+      parts: [
+        {
+          text: evaluateInterviewAnswerPrompt({
+            question: question.trim(),
+            hint,
+            answer: answer.trim(),
+            role,
+          }),
+        },
+      ],
     });
   }
+);
 
-  let jsonResponse;
-  try {
-    jsonResponse = JSON.parse(rawText);
-  } catch (error) {
-    return res.status(500).json({
-      message: "Ai returned invailed Json",
-      rawResponse: response.text,
-    });
+export const fetchLiveJobs = TryCatch(
+  async (req: AuthenticatedRequest, res) => {
+    const query = String(req.query.query || "").trim();
+    if (!query) {
+      return res.json({ jobs: [] });
+    }
+
+    try {
+      const { data } = await axios.get("https://remotive.com/api/remote-jobs", {
+        params: { search: query, limit: 6 },
+        timeout: 6000,
+      });
+
+      const jobs = Array.isArray(data?.jobs)
+        ? data.jobs.slice(0, 6).map((j: any) => ({
+            id: j.id,
+            title: j.title,
+            company: j.company_name,
+            location: j.candidate_required_location || "Remote",
+            type: j.job_type || "Full-time",
+            salary: j.salary || "",
+            url: j.url,
+            publishedAt: j.publication_date,
+          }))
+        : [];
+
+      res.json({ jobs });
+    } catch {
+      res.json({ jobs: [] });
+    }
   }
-
-  if (!user.hasProAcess()) {
-    user.freeRequestsUsed += 1;
-    await user.save();
-  }
-
-  res.json(jsonResponse);
-});
+);

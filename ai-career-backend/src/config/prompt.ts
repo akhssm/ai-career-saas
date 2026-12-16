@@ -1,8 +1,13 @@
-export const ResumeAnalyserPrompt = `
+export const ResumeAnalyserPrompt = (jobDescription?: string) => `
 You are an expert ATS (Applicant Tracking System) analyzer. Analyze the following resume
 and provide:
 1. An ATS compatibility score (0-100)
 2. Detailed suggestions to improve the resume for better ATS performance
+${
+  jobDescription?.trim()
+    ? `3. Compare the resume against this target Job Description and provide keyword-gap matching:\n"""\n${jobDescription.trim()}\n"""`
+    : ""
+}
 
 Your entire response must be in valid JSON format. Do not include any text or markdown
 formatting outside of the JSON structure.
@@ -25,7 +30,17 @@ The JSON object should have the following structure:
     }
   ],
   "strengths": ["List of things the resume does well for ATS"],
-  "summary":   "A brief 2-3 sentence summary of the overall ATS performance"
+  "summary":   "A brief 2-3 sentence summary of the overall ATS performance"${
+    jobDescription?.trim()
+      ? `,
+  "jdMatch": {
+    "score": 80,
+    "matchedKeywords": ["keyword1", "keyword2"],
+    "missingKeywords": ["missing1", "missing2"],
+    "tailoredTips": ["Specific tip 1 to tailor this resume for the JD", "Specific tip 2"]
+  }`
+      : ""
+  }
 }
 
 Focus on: file format and structure compatibility, proper use of standard section headings,
@@ -176,4 +191,71 @@ Rules:
 }
 - Questions should progressively get harder
 - Keep questions realistic and commonly asked in actual interviews
+`;
+
+export const coverLetterPrompt = (params: {
+  mode: "resume" | "manual";
+  targetRole: string;
+  company: string;
+  tone: string;
+  jobDescription?: string;
+  background?: string;
+}) => `
+You are an expert executive career coach and cover letter writer.
+${
+  params.mode === "resume"
+    ? "Analyze the attached resume to extract the candidate's name, relevant achievements, skills, and background."
+    : `Candidate background & key achievements:\n${params.background}`
+}
+
+Target Role: ${params.targetRole}
+Target Company: ${params.company}
+Tone: ${params.tone}
+${
+  params.jobDescription?.trim()
+    ? `Job Description:\n"""\n${params.jobDescription.trim()}\n"""`
+    : ""
+}
+
+Write a compelling, tailored, ATS-friendly cover letter (concise, concrete impact, no clichés).
+Respond ONLY in valid JSON with this exact structure:
+{
+  "candidateName": "Candidate Name",
+  "subject": "Application for ${params.targetRole} at ${params.company}",
+  "greeting": "Dear Hiring Manager,",
+  "opening": "Strong opening paragraph connecting candidate's core strengths to the role",
+  "bodyParagraphs": [
+    "Paragraph highlighting most relevant achievements and measurable impact",
+    "Paragraph connecting technical/domain fit and enthusiasm for ${params.company}"
+  ],
+  "closing": "Confident closing call to action",
+  "signOff": "Sincerely,\nCandidate Name"
+}
+`;
+
+export const evaluateInterviewAnswerPrompt = (params: {
+  question: string;
+  hint?: string;
+  answer: string;
+  role?: string;
+}) => `
+You are an experienced interviewer evaluating a candidate's practice answer${
+  params.role ? ` for a ${params.role} role` : ""
+}.
+
+Question: ${params.question}
+${params.hint ? `Expected focus: ${params.hint}` : ""}
+Candidate's Answer:
+"""
+${params.answer}
+"""
+
+Provide constructive, actionable feedback. Respond ONLY in valid JSON with this exact structure:
+{
+  "score": 78,
+  "verdict": "Brief 1-sentence overall verdict",
+  "strengths": ["What was good in the answer"],
+  "improvements": ["Specific concrete way to improve the answer"],
+  "sampleAnswer": "A concise, strong model answer (3-5 sentences) the candidate can learn from"
+}
 `;

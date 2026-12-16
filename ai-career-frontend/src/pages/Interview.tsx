@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
-import type { InterviewData, Question } from "../types";
+import type { AnswerFeedback, InterviewData, Question } from "../types";
 import {
   AlertCircle,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
   Code2,
@@ -9,20 +10,66 @@ import {
   FileText,
   Lightbulb,
   Loader2,
+  Send,
+  Sparkles,
   Upload,
   Users,
 } from "lucide-react";
 import { server } from "../main";
 import axios from "axios";
-import { downloadInterview, toBase64 } from "../utils";
+import {
+  downloadInterview,
+  getErrorMessage,
+  scoreColor,
+  toBase64,
+} from "../utils";
 
-function QCard({ q }: { q: Question }) {
+function QCard({ q, role }: { q: Question; role: string }) {
   const [open, setOpen] = useState(false);
+  const [answer, setAnswer] = useState("");
+  const [evaluating, setEvaluating] = useState(false);
+  const [evalError, setEvalError] = useState("");
+  const [feedback, setFeedback] = useState<AnswerFeedback | null>(null);
+
+  async function evaluateAnswer() {
+    if (!answer.trim()) {
+      setEvalError("Write your practice answer first.");
+      return;
+    }
+
+    setEvalError("");
+    setEvaluating(true);
+    try {
+      const { data } = await axios.post(
+        `${server}/api/ai/interview-evaluate`,
+        {
+          question: q.question,
+          hint: q.hint,
+          answer: answer.trim(),
+          role,
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${localStorage.getItem("token")}`,
+          },
+        }
+      );
+      setFeedback(data);
+    } catch (err: unknown) {
+      setEvalError(
+        getErrorMessage(err, "Unable to evaluate answer right now.")
+      );
+    } finally {
+      setEvaluating(false);
+    }
+  }
+
   return (
     <div className="glass-card overflow-hidden">
       <button
+        type="button"
         onClick={() => setOpen(!open)}
-        className="w-full flex items-start justify-between gap-4 py-4 px-5 text-left hover:bg-white/2 transition-colors"
+        className="w-full flex items-start justify-between gap-4 py-4 px-5 text-left hover:bg-white/2 transition-colors cursor-pointer"
       >
         <div className="flex gap-3 items-start">
           <span className="text-xs font-bold text-indigo-400 mt-0.5">
@@ -42,13 +89,112 @@ function QCard({ q }: { q: Question }) {
         ) : (
           <ChevronDown size={14} className="text-white/30 shrink-0 mt-1" />
         )}
-        {open && (
-          <div className="px-5 pb-4 flex items-start gap-2 border-t border-white/6 pt-3">
-            <Lightbulb size={13} className="text-amber-400 shrink-0 mt-0.5" />
-            <p className="text-xs text-white/45 leading-relaxed">{q.hint}</p>
-          </div>
-        )}
       </button>
+
+      {open && (
+        <div className="px-5 pb-5 border-t border-white/6 pt-4 flex flex-col gap-4">
+          <div className="flex items-start gap-2">
+            <Lightbulb size={13} className="text-amber-400 shrink-0 mt-0.5" />
+            <p className="text-xs text-white/50 leading-relaxed">{q.hint}</p>
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <label className="text-[11px] text-white/35 uppercase tracking-widest">
+              Practice Your Answer (Free AI Feedback)
+            </label>
+            <textarea
+              value={answer}
+              onChange={(e) => setAnswer(e.target.value)}
+              rows={3}
+              placeholder="Type your response here to get AI scoring and a model answer..."
+              className="input-field resize-y"
+            />
+            {evalError && (
+              <p className="text-red-400 text-xs flex items-center gap-1">
+                <AlertCircle size={12} /> {evalError}
+              </p>
+            )}
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={evaluateAnswer}
+                disabled={evaluating}
+                className="btn-primary px-4 py-2 rounded-lg text-xs flex items-center gap-1.5"
+              >
+                {evaluating ? (
+                  <>
+                    <Loader2 size={13} className="animate-spin" /> Evaluating...
+                  </>
+                ) : (
+                  <>
+                    <Send size={12} /> Get AI Feedback
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+
+          {feedback && (
+            <div className="bg-white/4 border border-white/10 rounded-xl p-4 flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-white/75 flex items-center gap-1.5">
+                  <Sparkles size={13} className="text-indigo-400" />
+                  {feedback.verdict}
+                </span>
+                <span
+                  className={`text-lg font-black ${scoreColor(feedback.score)}`}
+                >
+                  {feedback.score}/100
+                </span>
+              </div>
+
+              {feedback.strengths?.length > 0 && (
+                <div className="flex flex-col gap-1">
+                  <p className="text-[11px] text-emerald-400/80 uppercase tracking-wider">
+                    What worked
+                  </p>
+                  {feedback.strengths.map((s, i) => (
+                    <p
+                      key={i}
+                      className="text-xs text-white/60 flex items-start gap-1.5"
+                    >
+                      <CheckCircle2
+                        size={12}
+                        className="text-emerald-400 shrink-0 mt-0.5"
+                      />
+                      {s}
+                    </p>
+                  ))}
+                </div>
+              )}
+
+              {feedback.improvements?.length > 0 && (
+                <div className="flex flex-col gap-1">
+                  <p className="text-[11px] text-amber-400/80 uppercase tracking-wider">
+                    How to improve
+                  </p>
+                  {feedback.improvements.map((imp, i) => (
+                    <p key={i} className="text-xs text-white/60">
+                      • {imp}
+                    </p>
+                  ))}
+                </div>
+              )}
+
+              {feedback.sampleAnswer && (
+                <div className="bg-black/20 rounded-lg p-3 border border-white/6">
+                  <p className="text-[11px] text-indigo-300 uppercase tracking-wider mb-1">
+                    Model Answer
+                  </p>
+                  <p className="text-xs text-white/70 leading-relaxed">
+                    {feedback.sampleAnswer}
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -89,7 +235,13 @@ const InterviewPrep = () => {
 
     setLoading(true);
     try {
-      let payload: any = { mode, round };
+      const payload: {
+        mode: "manual" | "resume";
+        round: "hr" | "technical";
+        skills?: string;
+        experience?: string;
+        pdfBase64?: string;
+      } = { mode, round };
       if (mode === "manual") {
         payload.skills = skills;
         payload.experience = experience;
@@ -104,14 +256,13 @@ const InterviewPrep = () => {
       });
 
       setResult(data);
-    } catch (error: any) {
-      setError(
-        error?.response?.data?.message || "Failed to generate questions."
-      );
+    } catch (error: unknown) {
+      setError(getErrorMessage(error, "Failed to generate questions."));
     } finally {
       setLoading(false);
     }
   }
+
   return (
     <div className="bg-page min-h-screen pt-20 px-4 md:px-8 pb-12">
       <div className="max-w-3xl mx-auto flex flex-col gap-4">
@@ -179,8 +330,8 @@ const InterviewPrep = () => {
                 value={experience}
                 onChange={(e) => setExp(e.target.value)}
                 rows={4}
-                placeholder="e.g. 2 Years of frontend development, worked on e-commerce projects, familier with agile teams..."
-                className=" bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white placeholder-white/25 outline-none focus:border-indigo-500/50 transition-colors"
+                placeholder="e.g. 2 Years of frontend development, worked on e-commerce projects, familiar with agile teams..."
+                className="bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white placeholder-white/25 outline-none focus:border-indigo-500/50 transition-colors"
               />
             </div>
           </div>
@@ -257,7 +408,8 @@ const InterviewPrep = () => {
                 <p className="font-semibold text-white">{result.role}</p>
                 <p className="text-white/40 text-sm mt-0.5">
                   {result.round === "hr" ? "HR Round" : "Technical Round"} •{" "}
-                  {result.questions.length} questions
+                  {result.questions.length} questions • Click any question to
+                  practice
                 </p>
               </div>
               <button
@@ -269,7 +421,7 @@ const InterviewPrep = () => {
             </div>
 
             {result.questions.map((q) => (
-              <QCard key={q.id} q={q} />
+              <QCard key={q.id} q={q} role={result.role} />
             ))}
           </div>
         )}

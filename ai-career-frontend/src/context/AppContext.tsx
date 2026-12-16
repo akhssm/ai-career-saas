@@ -22,24 +22,34 @@ export const AppProvider = ({ children }: AppProps) => {
   const [loading, setLoading] = useState(true);
 
   async function fetchUser() {
+    const token = localStorage.getItem("token");
+    if (!token) {
+      setLoading(false);
+      return;
+    }
+
     try {
       const { data } = await axios.get(`${server}/api/user/me`, {
         headers: {
-          Authorization: `Bearer ${localStorage.getItem("token")}`,
+          Authorization: `Bearer ${token}`,
         },
       });
 
       setUser(data);
       setIsAuth(true);
-    } catch (error) {
-      console.log(error);
+    } catch (error: unknown) {
+      if (axios.isAxiosError(error) && error.response?.status === 401) {
+        localStorage.removeItem("token");
+      }
+      setUser(null);
+      setIsAuth(false);
     } finally {
       setLoading(false);
     }
   }
 
   const LogoutUser = () => {
-    localStorage.setItem("token", "");
+    localStorage.removeItem("token");
     setUser(null);
     setIsAuth(false);
     toast.success("Logged Out");
@@ -67,6 +77,7 @@ export const AppProvider = ({ children }: AppProps) => {
   );
 };
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const useAppData = (): AppContextType => {
   const context = useContext(AppContext);
 

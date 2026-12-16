@@ -1,3 +1,4 @@
+import axios from "axios";
 import {
   BarChart2,
   Briefcase,
@@ -7,8 +8,13 @@ import {
   MessageSquare,
   ScanText,
 } from "lucide-react";
-import type { Analysis, InterviewData, ResumeData } from "./types";
-import jsPDF from "jspdf";
+import type {
+  Analysis,
+  CoverLetterData,
+  InterviewData,
+  ResumeData,
+  ResumeTemplate,
+} from "./types";
 
 export const plans = [
   {
@@ -35,10 +41,10 @@ export const plans = [
     desc: "Full access, cancel anytime",
     features: [
       "Unlimited resume analyses",
-      "Full ATS + strength/weakness report",
-      "Unlimited job matching",
-      "All resume templates + PDF export",
-      "Unlimited interview prep",
+      "Full ATS + JD keyword match report",
+      "Unlimited job matching + cover letters",
+      "All 3 resume templates + PDF export",
+      "Unlimited interview prep + AI grading",
       "Priority AI processing",
       "Email support",
     ],
@@ -53,9 +59,9 @@ export const plans = [
     desc: "Save 17% vs monthly",
     features: [
       "Everything in Pro Monthly",
-      "Early access to new features",
-      "Resume review by AI weekly",
-      "LinkedIn profile tips",
+      "Saved history across all tools",
+      "Interactive mock interview feedback",
+      "Tailored cover letter generator",
       "Dedicated support",
     ],
     cta: "Get Best Value",
@@ -69,25 +75,25 @@ export const Features = [
     color: "from-indigo-500 to-violet-500",
     glow: "shadow-indigo-500/20",
     title: "AI Resume Analyser",
-    desc: "Upload your resume and get an instant ATS compatibility score. Our AI pinpoints strengths, weaknesses, missing keywords, and formatting issues so you can fix them before recruiters even see it.",
+    desc: "Upload your resume and optionally paste a target job description to get an instant ATS score, keyword gap analysis, and section-by-section improvements.",
     bullets: [
       "ATS score out of 100",
+      "Job description keyword matching",
       "Strengths & weaknesses breakdown",
-      "Keyword gap analysis",
-      "Section-by-section feedback",
+      "Downloadable report & saved history",
     ],
   },
   {
     icon: Briefcase,
     color: "from-emerald-500 to-teal-400",
     glow: "shadow-emerald-500/20",
-    title: "Smart Job Matcher",
-    desc: "After analysing your resume, CareerAI matches you with roles that actually fit your skills and experience — no more applying blindly and wondering why you hear nothing back.",
+    title: "Smart Job Matcher & Cover Letters",
+    desc: "Discover roles aligned with your skills, inspect live remote openings, and generate tailored cover letters for every application.",
     bullets: [
       "Personalised job recommendations",
-      "Match % per role",
-      "Skill gap for each job",
-      "One-click apply guidance",
+      "Live remote job listings search",
+      "Tailored AI cover letter builder",
+      "One-click PDF & copy export",
     ],
   },
   {
@@ -95,10 +101,10 @@ export const Features = [
     color: "from-pink-500 to-rose-400",
     glow: "shadow-pink-500/20",
     title: "AI Resume Creator",
-    desc: "Answer a few questions about your experience and goals. Our AI crafts a recruiter-ready, ATS-optimised resume tailored to the roles you're targeting.",
+    desc: "Build or upgrade your resume with AI-crafted bullet points across 3 ATS-friendly templates and instant PDF export.",
     bullets: [
-      "Auto-generated content",
-      "Industry-specific templates",
+      "Auto-generated impact bullets",
+      "Classic, Modern & Executive templates",
       "ATS-friendly formatting",
       "Export as PDF instantly",
     ],
@@ -107,12 +113,12 @@ export const Features = [
     icon: MessageSquare,
     color: "from-amber-500 to-orange-400",
     glow: "shadow-amber-500/20",
-    title: "Interview Preparation",
-    desc: "Get personalised interview questions based on your skills or resume. Practice with AI feedback, sharpen your answers, and walk into every interview with confidence.",
+    title: "Interactive Interview Prep",
+    desc: "Generate role-specific HR and technical questions, practice writing your answers, and receive instant AI scoring and model answers.",
     bullets: [
       "Resume-based question sets",
-      "Skill-specific practice",
-      "AI answer feedback",
+      "Interactive answer grading",
+      "Model answer suggestions",
       "Behavioural & technical rounds",
     ],
   },
@@ -124,6 +130,16 @@ export const features = [
   { icon: Compass, label: "Career Guide" },
   { icon: MessageSquare, label: "Interview Prep" },
 ];
+
+export function getErrorMessage(err: unknown, fallback: string): string {
+  if (axios.isAxiosError<{ message?: string }>(err)) {
+    return err.response?.data?.message || err.message || fallback;
+  }
+  if (err instanceof Error && err.message) {
+    return err.message;
+  }
+  return fallback;
+}
 
 export function toBase64(file: File): Promise<string> {
   return new Promise((res, rej) => {
@@ -143,7 +159,7 @@ export const matchBg = (s: number) =>
     ? "bg-amber-500/10 border-amber-500/25"
     : "bg-red-500/10 border-red-500/25";
 
-/* ── Download as PDF using jsPDF ── */
+/* ── Download Interview PDF using lazy-loaded jsPDF ── */
 export async function downloadInterview(data: InterviewData) {
   const { default: jsPDF } = await import("jspdf");
   const doc = new jsPDF({ unit: "mm", format: "a4" });
@@ -203,23 +219,50 @@ export async function downloadInterview(data: InterviewData) {
   doc.save(`${data.role.replace(/\s+/g, "_")}_${data.round}_interview.pdf`);
 }
 
-export function generateResumePDF(r: ResumeData) {
+/* ── Download Resume PDF across 3 ATS templates using lazy-loaded jsPDF ── */
+export async function generateResumePDF(
+  r: ResumeData,
+  template: ResumeTemplate = "classic"
+) {
+  const { default: jsPDF } = await import("jspdf");
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const W = 210,
     ml = 15,
     mr = 15,
     tw = W - ml - mr;
+
+  const accent: [number, number, number] =
+    template === "modern"
+      ? [16, 185, 129]
+      : template === "executive"
+      ? [30, 41, 59]
+      : [99, 102, 241];
+
+  const fontFamily = template === "executive" ? "times" : "helvetica";
   let y = 18;
 
+  const checkPage = (needed = 12) => {
+    if (y + needed > 280) {
+      doc.addPage();
+      y = 15;
+    }
+  };
+
   const heading = (text: string) => {
-    doc.setFontSize(7).setFont("helvetica", "bold").setTextColor(99, 102, 241);
+    checkPage(12);
+    doc.setFontSize(8).setFont(fontFamily, "bold").setTextColor(...accent);
     doc.text(text.toUpperCase(), ml, y);
     doc
-      .setDrawColor(229, 231, 235)
-      .setLineWidth(0.3)
-      .line(ml, y + 1, ml + tw, y + 1);
-    y += 6;
+      .setDrawColor(
+        template === "executive" ? 30 : 229,
+        template === "executive" ? 41 : 231,
+        template === "executive" ? 59 : 235
+      )
+      .setLineWidth(template === "executive" ? 0.5 : 0.3)
+      .line(ml, y + 1.5, ml + tw, y + 1.5);
+    y += 6.5;
   };
+
   const addText = (
     text: string,
     size: number,
@@ -230,32 +273,47 @@ export function generateResumePDF(r: ResumeData) {
   ) => {
     doc
       .setFontSize(size)
-      .setFont("helvetica", style)
+      .setFont(fontFamily, style)
       .setTextColor(...color);
     const lines = doc.splitTextToSize(text, maxWidth ?? tw - indent);
     doc.text(lines, ml + indent, y);
     y += lines.length * (size * 0.45) + 1;
   };
+
   const gap = (n = 3) => {
     y += n;
   };
-  const checkPage = (needed = 12) => {
-    if (y + needed > 280) {
-      doc.addPage();
-      y = 15;
-    }
-  };
 
-  // ── Header ──
-  doc.setFontSize(20).setFont("helvetica", "bold").setTextColor(26, 26, 26);
-  doc.text(r.name, ml, y);
-  y += 7;
+  // ── Header per template ──
   const contacts = [r.email, r.phone, r.location, r.linkedin]
     .filter(Boolean)
     .join("  •  ");
-  doc.setFontSize(8).setFont("helvetica", "normal").setTextColor(100, 100, 100);
-  doc.text(contacts, ml, y);
-  y += 8;
+
+  if (template === "modern") {
+    doc.setFillColor(15, 23, 42);
+    doc.rect(0, 0, W, 32, "F");
+    doc.setFontSize(20).setFont(fontFamily, "bold").setTextColor(255, 255, 255);
+    doc.text(r.name, ml, 15);
+    doc.setFontSize(8.5).setFont(fontFamily, "normal").setTextColor(167, 243, 208);
+    doc.text(contacts, ml, 23);
+    y = 40;
+  } else if (template === "executive") {
+    doc.setFontSize(21).setFont(fontFamily, "bold").setTextColor(15, 23, 42);
+    doc.text(r.name, W / 2, y, { align: "center" });
+    y += 6.5;
+    doc.setFontSize(8.5).setFont(fontFamily, "normal").setTextColor(71, 85, 105);
+    doc.text(contacts, W / 2, y, { align: "center" });
+    y += 4;
+    doc.setDrawColor(30, 41, 59).setLineWidth(0.7).line(ml, y, ml + tw, y);
+    y += 7;
+  } else {
+    doc.setFontSize(20).setFont(fontFamily, "bold").setTextColor(26, 26, 26);
+    doc.text(r.name, ml, y);
+    y += 7;
+    doc.setFontSize(8).setFont(fontFamily, "normal").setTextColor(100, 100, 100);
+    doc.text(contacts, ml, y);
+    y += 8;
+  }
 
   // ── Summary ──
   if (r.summary) {
@@ -269,7 +327,7 @@ export function generateResumePDF(r: ResumeData) {
     heading("Experience");
     r.experience.forEach((e) => {
       checkPage(14);
-      doc.setFontSize(10).setFont("helvetica", "bold").setTextColor(26, 26, 26);
+      doc.setFontSize(10).setFont(fontFamily, "bold").setTextColor(26, 26, 26);
       doc.text(
         `${e.title}  ·  ${e.company}${e.location ? `, ${e.location}` : ""}`,
         ml,
@@ -277,7 +335,7 @@ export function generateResumePDF(r: ResumeData) {
       );
       doc
         .setFontSize(8)
-        .setFont("helvetica", "normal")
+        .setFont(fontFamily, "normal")
         .setTextColor(130, 130, 130);
       const dateText = `${e.startDate} – ${e.endDate}`;
       doc.text(dateText, W - mr - doc.getTextWidth(dateText), y);
@@ -295,7 +353,7 @@ export function generateResumePDF(r: ResumeData) {
     heading("Education");
     r.education.forEach((e) => {
       checkPage(10);
-      doc.setFontSize(10).setFont("helvetica", "bold").setTextColor(26, 26, 26);
+      doc.setFontSize(10).setFont(fontFamily, "bold").setTextColor(26, 26, 26);
       doc.text(
         `${e.degree}  ·  ${e.school}${e.location ? `, ${e.location}` : ""}`,
         ml,
@@ -304,7 +362,7 @@ export function generateResumePDF(r: ResumeData) {
       const yr = `${e.year}${e.gpa ? `  ·  GPA ${e.gpa}` : ""}`;
       doc
         .setFontSize(8)
-        .setFont("helvetica", "normal")
+        .setFont(fontFamily, "normal")
         .setTextColor(130, 130, 130);
       doc.text(yr, W - mr - doc.getTextWidth(yr), y);
       y += 6;
@@ -316,19 +374,19 @@ export function generateResumePDF(r: ResumeData) {
   if (r.skills?.technical?.length || r.skills?.soft?.length) {
     heading("Skills");
     if (r.skills.technical?.length) {
-      doc.setFontSize(9).setFont("helvetica", "bold").setTextColor(55, 65, 81);
+      doc.setFontSize(9).setFont(fontFamily, "bold").setTextColor(55, 65, 81);
       doc.text("Technical: ", ml, y);
       const lw = doc.getTextWidth("Technical: ");
-      doc.setFont("helvetica", "normal");
+      doc.setFont(fontFamily, "normal");
       const lines = doc.splitTextToSize(r.skills.technical.join(", "), tw - lw);
       doc.text(lines, ml + lw, y);
       y += lines.length * 4 + 2;
     }
     if (r.skills.soft?.length) {
-      doc.setFontSize(9).setFont("helvetica", "bold").setTextColor(55, 65, 81);
+      doc.setFontSize(9).setFont(fontFamily, "bold").setTextColor(55, 65, 81);
       doc.text("Soft: ", ml, y);
       const lw = doc.getTextWidth("Soft: ");
-      doc.setFont("helvetica", "normal");
+      doc.setFont(fontFamily, "normal");
       const lines = doc.splitTextToSize(r.skills.soft.join(", "), tw - lw);
       doc.text(lines, ml + lw, y);
       y += lines.length * 4 + 2;
@@ -341,13 +399,13 @@ export function generateResumePDF(r: ResumeData) {
     heading("Projects");
     r.projects.forEach((p) => {
       checkPage(12);
-      doc.setFontSize(10).setFont("helvetica", "bold").setTextColor(26, 26, 26);
+      doc.setFontSize(10).setFont(fontFamily, "bold").setTextColor(26, 26, 26);
       doc.text(p.name, ml, y);
       if (p.link) {
         doc
           .setFontSize(8)
-          .setFont("helvetica", "normal")
-          .setTextColor(99, 102, 241);
+          .setFont(fontFamily, "normal")
+          .setTextColor(...accent);
         doc.text(`  ${p.link}`, ml + doc.getTextWidth(p.name), y);
       }
       y += 5;
@@ -362,7 +420,53 @@ export function generateResumePDF(r: ResumeData) {
     addText(r.certifications.join("  •  "), 9, "normal", [55, 65, 81], 0, tw);
   }
 
-  doc.save(`${r.name.replace(/\s+/g, "_")}_Resume.pdf`);
+  doc.save(`${r.name.replace(/\s+/g, "_")}_${template}_Resume.pdf`);
+}
+
+/* ── Download Cover Letter PDF using lazy-loaded jsPDF ── */
+export async function downloadCoverLetterPDF(data: CoverLetterData) {
+  const { default: jsPDF } = await import("jspdf");
+  const doc = new jsPDF({ unit: "mm", format: "a4" });
+  const ml = 20,
+    tw = 170;
+  let y = 25;
+
+  doc.setFontSize(15).setFont("helvetica", "bold").setTextColor(26, 26, 26);
+  doc.text(data.candidateName || "Cover Letter", ml, y);
+  y += 6;
+  doc.setFontSize(9.5).setFont("helvetica", "normal").setTextColor(99, 102, 241);
+  doc.text(data.subject, ml, y);
+  y += 5;
+  doc.setDrawColor(229, 231, 235).setLineWidth(0.4).line(ml, y, ml + tw, y);
+  y += 10;
+
+  doc.setFontSize(10.5).setFont("helvetica", "normal").setTextColor(40, 40, 40);
+  doc.text(data.greeting, ml, y);
+  y += 8;
+
+  const paragraphs = [
+    data.opening,
+    ...(data.bodyParagraphs || []),
+    data.closing,
+  ].filter(Boolean);
+
+  for (const para of paragraphs) {
+    const lines = doc.splitTextToSize(para, tw);
+    if (y + lines.length * 5.2 > 270) {
+      doc.addPage();
+      y = 20;
+    }
+    doc.text(lines, ml, y);
+    y += lines.length * 5.2 + 5;
+  }
+
+  y += 4;
+  const signLines = doc.splitTextToSize(data.signOff, tw);
+  doc.text(signLines, ml, y);
+
+  doc.save(
+    `${(data.candidateName || "Cover_Letter").replace(/\s+/g, "_")}_CoverLetter.pdf`
+  );
 }
 
 export const scoreColor = (s: number) =>

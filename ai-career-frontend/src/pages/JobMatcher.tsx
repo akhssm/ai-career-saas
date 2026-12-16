@@ -1,13 +1,15 @@
 import { useRef, useState } from "react";
-import type { Job } from "../types";
-import { matchBg, matchColor, toBase64 } from "../utils";
+import type { Job, LiveJob } from "../types";
+import { getErrorMessage, matchBg, matchColor, toBase64 } from "../utils";
 import axios from "axios";
 import { server } from "../main";
 import {
   AlertCircle,
   Briefcase,
   ChevronRight,
+  ExternalLink,
   FileText,
+  Globe,
   Loader2,
   Plus,
   Upload,
@@ -26,6 +28,9 @@ const JobMatcherPage = () => {
   const [experience, setExp] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [result, setResult] = useState<Result | null>(null);
+  const [liveJobs, setLiveJobs] = useState<LiveJob[]>([]);
+  const [liveLoading, setLiveLoading] = useState(false);
+  const [liveQuery, setLiveQuery] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
@@ -59,12 +64,15 @@ const JobMatcherPage = () => {
 
     setLoading(true);
     try {
-      let payload: any = { mode };
-      if (mode === "manual") {
-        payload = { ...payload, skills, experience };
-      } else {
-        payload = { ...payload, pdfBase64: await toBase64(file!) };
-      }
+      const payload: {
+        mode: "manual" | "resume";
+        skills?: string[];
+        experience?: string;
+        pdfBase64?: string;
+      } =
+        mode === "manual"
+          ? { mode, skills, experience }
+          : { mode, pdfBase64: await toBase64(file!) };
 
       const { data } = await axios.post(
         `${server}/api/ai/job-matcher`,
@@ -77,12 +85,32 @@ const JobMatcherPage = () => {
       );
 
       setResult(data);
-    } catch (error: any) {
-      setError(
-        error?.response?.data?.message || "Failed to fetch job matches."
-      );
+      const firstTitle = data?.jobs?.[0]?.title;
+      if (firstTitle) {
+        fetchLiveOpenings(firstTitle);
+      }
+    } catch (error: unknown) {
+      setError(getErrorMessage(error, "Failed to fetch job matches."));
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function fetchLiveOpenings(query: string) {
+    setLiveQuery(query);
+    setLiveLoading(true);
+    try {
+      const { data } = await axios.get(`${server}/api/ai/live-jobs`, {
+        params: { query },
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem("token")}`,
+        },
+      });
+      setLiveJobs(data?.jobs || []);
+    } catch {
+      setLiveJobs([]);
+    } finally {
+      setLiveLoading(false);
     }
   }
 
@@ -285,8 +313,82 @@ const JobMatcherPage = () => {
                   />
                   {job.applyTip}
                 </div>
+
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => fetchLiveOpenings(job.title)}
+                    className="feature-pill gap-1.5 hover:border-indigo-400/40 hover:text-white cursor-pointer"
+                  >
+                    <Globe size={11} className="text-emerald-400" /> Find Live
+                    Remote Roles
+                  </button>
+                  <a
+                    href={`https://www.linkedin.com/jobs/search/?keywords=${encodeURIComponent(
+                      job.title
+                    )}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="feature-pill gap-1.5 hover:border-white/25 hover:text-white"
+                  >
+                    LinkedIn <ExternalLink size={10} />
+                  </a>
+                  <a
+                    href={`https://www.indeed.com/jobs?q=${encodeURIComponent(
+                      job.title
+                    )}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="feature-pill gap-1.5 hover:border-white/25 hover:text-white"
+                  >
+                    Indeed <ExternalLink size={10} />
+                  </a>
+                </div>
               </div>
             ))}
+
+            {(liveLoading || liveJobs.length > 0) && (
+              <div className="glass-card p-6 flex flex-col gap-4">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <p className="text-xs text-white/40 uppercase tracking-widest flex items-center gap-1.5">
+                    <Globe size={12} className="text-emerald-400" /> Live Remote
+                    Openings {liveQuery ? `· ${liveQuery}` : ""}
+                  </p>
+                  {liveLoading && (
+                    <Loader2 size={14} className="animate-spin text-indigo-400" />
+                  )}
+                </div>
+                <div className="grid sm:grid-cols-2 gap-3">
+                  {liveJobs.map((lj) => (
+                    <a
+                      key={lj.id}
+                      href={lj.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="p-4 rounded-xl bg-white/4 border border-white/8 hover:border-emerald-400/30 transition-colors flex flex-col gap-1.5"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="text-sm font-semibold text-white/85">
+                          {lj.title}
+                        </span>
+                        <ExternalLink
+                          size={12}
+                          className="text-white/35 shrink-0 mt-1"
+                        />
+                      </div>
+                      <span className="text-xs text-white/45">
+                        {lj.company} • {lj.location}
+                      </span>
+                      {lj.salary && (
+                        <span className="text-[11px] text-emerald-400/80">
+                          {lj.salary}
+                        </span>
+                      )}
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>

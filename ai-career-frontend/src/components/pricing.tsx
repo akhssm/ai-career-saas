@@ -1,15 +1,25 @@
 import { useNavigate } from "react-router-dom";
 import { useAppData } from "../context/AppContext";
-import { plans } from "../utils";
+import { getErrorMessage, plans } from "../utils";
 import { useState } from "react";
 import { CheckCircle, Shield } from "lucide-react";
 import axios from "axios";
 import { server } from "../main";
 import toast from "react-hot-toast";
 
+interface RazorpaySuccessResponse {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+}
+
+interface RazorpayInstance {
+  open: () => void;
+}
+
 declare global {
   interface Window {
-    Razorpay: any;
+    Razorpay: new (options: Record<string, unknown>) => RazorpayInstance;
   }
 }
 
@@ -77,7 +87,7 @@ function PlanCTA({
     }
   }
 
-  const handleSubscribe = async (price: any) => {
+  const handleSubscribe = async (price: string) => {
     const token = localStorage.getItem("token");
     if (!token) {
       navigate("/login");
@@ -114,7 +124,7 @@ function PlanCTA({
         description: "Find job easily",
         order_id: order.id, // This is a sample Order ID. Pass the `id` obtained in the response of Step 1
 
-        handler: async function (response: any) {
+        handler: async function (response: RazorpaySuccessResponse) {
           const { razorpay_order_id, razorpay_payment_id, razorpay_signature } =
             response;
 
@@ -136,8 +146,8 @@ function PlanCTA({
             toast.success(data.message);
             setUser(data.updatedUser);
             navigate("/account");
-          } catch (error: any) {
-            toast.error(error?.response?.data?.message || "Payment failed");
+          } catch (error: unknown) {
+            toast.error(getErrorMessage(error, "Payment failed"));
           } finally {
             setLoading(false);
           }
@@ -154,10 +164,8 @@ function PlanCTA({
 
       const razorpay = new window.Razorpay(options);
       razorpay.open();
-    } catch (error: any) {
-      toast.error(
-        error?.response?.data?.message || "Unable to start checkout"
-      );
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error, "Unable to start checkout"));
       setLoading(false);
     }
   };

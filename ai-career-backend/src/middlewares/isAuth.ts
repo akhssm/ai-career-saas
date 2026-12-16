@@ -18,7 +18,6 @@ export const isAuth = async (
       res.status(401).json({
         message: "Please Login - No auth header",
       });
-
       return;
     }
 
@@ -28,7 +27,6 @@ export const isAuth = async (
       res.status(401).json({
         message: "Please Login - Token missing",
       });
-
       return;
     }
 
@@ -41,7 +39,6 @@ export const isAuth = async (
       res.status(401).json({
         message: "Invalid token",
       });
-
       return;
     }
 
@@ -51,14 +48,24 @@ export const isAuth = async (
       res.status(401).json({
         message: "expired token",
       });
-
       return;
     }
 
     req.user = user;
-
     next();
   } catch (error: any) {
+    const isJwtError =
+      error?.name === "JsonWebTokenError" ||
+      error?.name === "TokenExpiredError" ||
+      error?.name === "NotBeforeError";
+
+    if (isJwtError) {
+      res.status(401).json({
+        message: "Session expired. Please login again.",
+      });
+      return;
+    }
+
     console.log(error.message);
     res.status(500).json({
       message: "Please Login",

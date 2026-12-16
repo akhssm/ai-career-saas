@@ -1,21 +1,46 @@
-import { Calendar, Crown, LogOut, Mail, Zap } from "lucide-react";
-import { useAppData } from "../context/AppContext";
+import { useEffect, useState } from "react";
+import axios from "axios";
+import {
+  Calendar,
+  Crown,
+  History,
+  LogOut,
+  Mail,
+  Receipt,
+  Zap,
+} from "lucide-react";
+import { Link } from "react-router-dom";
 import { HashLink } from "react-router-hash-link";
+import { useAppData } from "../context/AppContext";
+import { server } from "../main";
+import type { PaymentRecord } from "../types";
 
 const Account = () => {
   const { user, LogoutUser } = useAppData();
+  const [payments, setPayments] = useState<PaymentRecord[]>([]);
 
   const isPro = user?.subscription && new Date() < new Date(user.subscription);
   const freeLeft = Math.max(0, 3 - (user?.freeRequestsUsed ?? 0));
 
-  console.log(freeLeft);
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    if (!token) return;
+
+    axios
+      .get(`${server}/api/payment/history`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      .then(({ data }) => setPayments(data?.payments || []))
+      .catch(() => {});
+  }, []);
+
   return (
     <div className="bg-page flex items-start justify-center px-4 pt-28 pb-12">
       <div className="w-full max-w-xl flex flex-col gap-5">
         <div className="glass-card p-6 flex items-center gap-4">
           <img
             src="/user.png"
-            alt="xyz"
+            alt={user?.name || "User"}
             className="w-16 h-16 rounded-2xl object-cover ring-2 ring-white/10"
           />
 
@@ -88,14 +113,75 @@ const Account = () => {
               <div
                 className="h-full bg-linear-to-r from-indigo-500 to-emerald-400 rounded-full transition-all duration-500"
                 style={{
-                  width: `${((user?.freeRequestsUsed ?? 0) / 3) * 100}%`,
+                  width: `${Math.min(
+                    100,
+                    ((user?.freeRequestsUsed ?? 0) / 3) * 100
+                  )}%`,
                 }}
               />
-              {freeLeft === 0 && (
-                <p className="text-xs text-amber-400/80">
-                  You have used all free requests. Upgrade to continue
-                </p>
-              )}
+            </div>
+            {freeLeft === 0 && (
+              <p className="text-xs text-amber-400/80">
+                You have used all free requests. Upgrade to continue
+              </p>
+            )}
+          </div>
+        )}
+
+        <Link
+          to="/history"
+          className="glass-card p-5 flex items-center justify-between hover:border-white/20 transition-colors"
+        >
+          <div className="flex items-center gap-3">
+            <History size={18} className="text-indigo-400" />
+            <div>
+              <p className="text-sm font-semibold">Saved AI History</p>
+              <p className="text-xs text-white/40">
+                View and export past analyses, resumes, and cover letters
+              </p>
+            </div>
+          </div>
+          <span className="text-xs text-indigo-300">Open →</span>
+        </Link>
+
+        {payments.length > 0 && (
+          <div className="glass-card p-6 flex flex-col gap-3">
+            <p className="text-xs text-white/35 uppercase tracking-widest flex items-center gap-1.5">
+              <Receipt size={12} className="text-emerald-400" /> Billing History
+            </p>
+            <div className="flex flex-col gap-2">
+              {payments.map((p) => (
+                <div
+                  key={p._id}
+                  className="flex items-center justify-between text-xs bg-white/4 rounded-xl px-4 py-3 border border-white/6"
+                >
+                  <div>
+                    <p className="text-white/80 font-medium">
+                      Pro {p.durationMonths === 1 ? "Monthly" : "6-Month"} (₹
+                      {(p.amount / 100).toLocaleString("en-IN")})
+                    </p>
+                    <p className="text-white/35 mt-0.5">
+                      {new Date(p.createdAt).toLocaleDateString("en-IN", {
+                        day: "numeric",
+                        month: "short",
+                        year: "numeric",
+                      })}{" "}
+                      • {p.orderId}
+                    </p>
+                  </div>
+                  <span
+                    className={`uppercase font-bold tracking-wider ${
+                      p.status === "paid"
+                        ? "text-emerald-400"
+                        : p.status === "failed"
+                        ? "text-red-400"
+                        : "text-amber-400"
+                    }`}
+                  >
+                    {p.status}
+                  </span>
+                </div>
+              ))}
             </div>
           </div>
         )}

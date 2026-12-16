@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAppData } from "../context/AppContext";
 import axios from "axios";
 import { server } from "../main";
@@ -12,7 +12,7 @@ const Login = () => {
   const navigate = useNavigate();
   const { setUser, setIsAuth } = useAppData();
 
-  const handleGoogleLogin = async (authResult: any) => {
+  const handleGoogleLogin = async (authResult: { code?: string }) => {
     setLoading(true);
     try {
       const result = await axios.post(`${server}/api/user/login`, {
@@ -34,7 +34,10 @@ const Login = () => {
 
   const googleLogin = useGoogleLogin({
     onSuccess: handleGoogleLogin,
-    onError: handleGoogleLogin,
+    onError: () => {
+      toast.error("Problem while login");
+      setLoading(false);
+    },
     flow: "auth-code",
   });
   return (
@@ -91,19 +94,19 @@ const Login = () => {
 
         <div className="text-[11px] text-white/25 text-center leading-relaxed">
           By signing in you agree to our{" "}
-          <a
-            href="#"
+          <Link
+            to="/terms"
             className="underline underline-offset-2 hover:text-white/50 transition-colors"
           >
             Terms
-          </a>{" "}
+          </Link>{" "}
           {"&"}{" "}
-          <a
-            href="#"
+          <Link
+            to="/privacy"
             className="underline underline-offset-2 hover:text-white/50 transition-colors"
           >
             Privacy Policy
-          </a>
+          </Link>
         </div>
       </div>
     </div>

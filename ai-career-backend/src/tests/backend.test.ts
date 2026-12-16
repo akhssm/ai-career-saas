@@ -1,0 +1,154 @@
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import { describe, it } from "node:test";
+import jwt from "jsonwebtoken";
+import User from "../models/User.js";
+import { isAuth } from "../middlewares/isAuth.js";
+import { createRateLimiter } from "../middlewares/rateLimit.js";
+import {
+  computeExpiryDate,
+  verifyRazorpaySignature,
+  verifyWebhookSignature,
+} from "../utils/paymentHelpers.js";
+
+function createMockRes() {
+  const headers = new Map<string, string>();
+  const state: { statusCode: number; body: any } = {
+    statusCode: 200,
+    body: null,
+  };
+  const res: any = {
+    setHeader: (k: string, v: string) => headers.set(k, v),
+    getHeader: (k: string) => headers.get(k),
+    status: (code: number) => {
+      state.statusCode = code;
+      return res;
+    },
+    json: (payload: any) => {
+      state.body = payload;
+      return res;
+    },
+  };
+  return { res, state, headers };
+}
+
+describe("Payment & signature helpers", () => {
+  it("verifies valid Razorpay checkout signature and rejects tampered input", () => {
+    const secret = "test_secret_123";
+    const orderId = "order_ABC123";
+    const paymentId = "pay_XYZ789";
+    const sig = crypto
+      .createHmac("sha256", secret)
+      .update(`${orderId}|${paymentId}`)
+      .digest("hex");
+
+    assert.equal(verifyRazorpaySignature(orderId, paymentId, sig, secret), true);
+    assert.equal(
+      verifyRazorpaySignature("order_TAMPERED", paymentId, sig, secret),
+      false
+    );
+    assert.equal(verifyRazorpaySignature("", paymentId, sig, secret), false);
+  });
+
+  it("verifies Razorpay webhook signature on raw Buffer payload", () => {
+    const secret = "whsec_test";
+    const raw = Buffer.from(JSON.stringify({ event: "payment.captured" }));
+    const sig = crypto.createHmac("sha256", secret).update(raw).digest("hex");
+
+    assert.equal(verifyWebhookSignature(raw, sig, secret), true);
+    assert.equal(verifyWebhookSignature(raw, "bad_sig", secret), false);
+  });
+
+  it("computes 30-day and 180-day expiry dates", () => {
+    const base = new Date("2026-01-01T00:00:00Z");
+    const oneMonth = computeExpiryDate(1, base);
+    const sixMonth = computeExpiryDate(6, base);
+    assert.equal(
+      Math.round((oneMonth.getTime() - base.getTime()) / (24 * 3600 * 1000)),
+      30
+    );
+    assert.equal(
+      Math.round((sixMonth.getTime() - base.getTime()) / (24 * 3600 * 1000)),
+      180
+    );
+  });
+});
+
+describe("Rate limiter middleware", () => {
+  it("allows up to max requests and returns 429 afterwards", () => {
+    const limiter = createRateLimiter({
+      windowMs: 60_000,
+      max: 2,
+      message: "Limit reached",
+    });
+
+    let nextCalls = 0;
+    const req: any = { ip: "127.0.0.1", socket: {} };
+
+    const r1 = createMockRes();
+    limiter(req, r1.res, () => {
+      nextCalls += 1;
+    });
+    const r2 = createMockRes();
+    limiter(req, r2.res, () => {
+      nextCalls += 1;
+    });
+    const r3 = createMockRes();
+    limiter(req, r3.res, () => {
+      nextCalls += 1;
+    });
+
+    assert.equal(nextCalls, 2);
+    assert.equal(r3.state.statusCode, 429);
+    assert.equal(r3.state.body.message, "Limit reached");
+    assert.ok(r3.headers.get("Retry-After"));
+  });
+});
+
+describe("isAuth middleware", () => {
+  it("returns 401 when Authorization header is missing", async () => {
+    const req: any = { headers: {} };
+    const { res, state } = createMockRes();
+    let nextCalled = false;
+
+    await isAuth(req, res, () => {
+      nextCalled = true;
+    });
+
+    assert.equal(nextCalled, false);
+    assert.equal(state.statusCode, 401);
+  });
+
+  it("returns 401 for an invalid or expired JWT", async () => {
+    process.env.JWT_SEC = "unit_test_jwt_secret";
+    const badToken = jwt.sign({ _id: "123" }, "wrong_secret");
+    const req: any = { headers: { authorization: `Bearer ${badToken}` } };
+    const { res, state } = createMockRes();
+
+    await isAuth(req, res, () => {});
+
+    assert.equal(state.statusCode, 401);
+    assert.match(state.body.message, /Session expired/i);
+  });
+});
+
+describe("User quota methods", () => {
+  it("enforces free-tier limit of 3 and allows unlimited when Pro is active", () => {
+    const freeUser = new User({
+      name: "Test",
+      email: "test@example.com",
+      image: "https://example.com/a.png",
+      freeRequestsUsed: 2,
+      subscription: null,
+    });
+    assert.equal(freeUser.hasProAcess(), false);
+    assert.equal(freeUser.canMakeRequest(), true);
+
+    freeUser.freeRequestsUsed = 3;
+    assert.equal(freeUser.canMakeRequest(), false);
+
+    freeUser.subscription = new Date(Date.now() + 86_400_000);
+    assert.equal(freeUser.hasProAcess(), true);
+    assert.equal(freeUser.canMakeRequest(), true);
+  });
+});
