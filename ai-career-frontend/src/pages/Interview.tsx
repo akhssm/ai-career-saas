@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { useAppData } from "../context/AppContext";
 import type { AnswerFeedback, InterviewData, Question } from "../types";
 import {
   AlertCircle,
@@ -10,10 +11,13 @@ import {
   FileText,
   Lightbulb,
   Loader2,
+  Mic,
+  MicOff,
   Send,
   Sparkles,
   Upload,
   Users,
+  Volume2,
 } from "lucide-react";
 import { server } from "../main";
 import axios from "axios";
@@ -24,16 +28,80 @@ import {
   toBase64,
 } from "../utils";
 
+interface BrowserSpeechRecognition {
+  lang: string;
+  interimResults: boolean;
+  continuous: boolean;
+  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onerror: (() => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+}
+
+type SpeechRecognitionCtor = new () => BrowserSpeechRecognition;
+
+function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
+  const w = window as unknown as {
+    SpeechRecognition?: SpeechRecognitionCtor;
+    webkitSpeechRecognition?: SpeechRecognitionCtor;
+  };
+  return w.SpeechRecognition || w.webkitSpeechRecognition || null;
+}
+
 function QCard({ q, role }: { q: Question; role: string }) {
   const [open, setOpen] = useState(false);
   const [answer, setAnswer] = useState("");
   const [evaluating, setEvaluating] = useState(false);
   const [evalError, setEvalError] = useState("");
   const [feedback, setFeedback] = useState<AnswerFeedback | null>(null);
+  const [listening, setListening] = useState(false);
+  const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
+
+  const supportsSpeech = Boolean(getSpeechRecognitionCtor());
+
+  function speakQuestion() {
+    if (!("speechSynthesis" in window)) return;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(q.question);
+    utterance.rate = 0.98;
+    window.speechSynthesis.speak(utterance);
+  }
+
+  function toggleMic() {
+    if (listening) {
+      recognitionRef.current?.stop();
+      setListening(false);
+      return;
+    }
+
+    const Ctor = getSpeechRecognitionCtor();
+    if (!Ctor) return;
+
+    const rec = new Ctor();
+    rec.lang = "en-US";
+    rec.interimResults = false;
+    rec.continuous = true;
+    rec.onresult = (event) => {
+      const transcripts: string[] = [];
+      for (let i = 0; i < event.results.length; i += 1) {
+        const item = event.results[i]?.[0]?.transcript;
+        if (item) transcripts.push(item);
+      }
+      if (transcripts.length) {
+        setAnswer(transcripts.join(" "));
+      }
+    };
+    rec.onerror = () => setListening(false);
+    rec.onend = () => setListening(false);
+    recognitionRef.current = rec;
+    setListening(true);
+    rec.start();
+  }
 
   async function evaluateAnswer() {
     if (!answer.trim()) {
-      setEvalError("Write your practice answer first.");
+      setEvalError("Write or speak your practice answer first.");
       return;
     }
 
@@ -93,20 +161,47 @@ function QCard({ q, role }: { q: Question; role: string }) {
 
       {open && (
         <div className="px-5 pb-5 border-t border-white/6 pt-4 flex flex-col gap-4">
-          <div className="flex items-start gap-2">
-            <Lightbulb size={13} className="text-amber-400 shrink-0 mt-0.5" />
-            <p className="text-xs text-white/50 leading-relaxed">{q.hint}</p>
+          <div className="flex items-start justify-between gap-3 flex-wrap">
+            <div className="flex items-start gap-2 flex-1">
+              <Lightbulb size={13} className="text-amber-400 shrink-0 mt-0.5" />
+              <p className="text-xs text-white/50 leading-relaxed">{q.hint}</p>
+            </div>
+            {"speechSynthesis" in window && (
+              <button
+                type="button"
+                onClick={speakQuestion}
+                className="feature-pill gap-1.5 cursor-pointer hover:border-white/25 hover:text-white shrink-0"
+              >
+                <Volume2 size={11} className="text-indigo-400" /> Read Aloud
+              </button>
+            )}
           </div>
 
           <div className="flex flex-col gap-2">
-            <label className="text-[11px] text-white/35 uppercase tracking-widest">
-              Practice Your Answer (Free AI Feedback)
-            </label>
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <label className="text-[11px] text-white/35 uppercase tracking-widest">
+                Practice Your Answer (Free AI Feedback)
+              </label>
+              {supportsSpeech && (
+                <button
+                  type="button"
+                  onClick={toggleMic}
+                  className={`feature-pill gap-1.5 cursor-pointer ${
+                    listening
+                      ? "border-red-400/50 text-red-300"
+                      : "hover:border-white/25 hover:text-white"
+                  }`}
+                >
+                  {listening ? <MicOff size={11} /> : <Mic size={11} />}
+                  {listening ? "Stop Mic" : "Speak Answer"}
+                </button>
+              )}
+            </div>
             <textarea
               value={answer}
               onChange={(e) => setAnswer(e.target.value)}
               rows={3}
-              placeholder="Type your response here to get AI scoring and a model answer..."
+              placeholder="Type or dictate your response here to get AI scoring and a model answer..."
               className="input-field resize-y"
             />
             {evalError && (
@@ -200,6 +295,7 @@ function QCard({ q, role }: { q: Question; role: string }) {
 }
 
 const InterviewPrep = () => {
+  const { user } = useAppData();
   const [mode, setMode] = useState<"manual" | "resume">("manual");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -210,6 +306,7 @@ const InterviewPrep = () => {
   const [skills, setSkills] = useState<string>("");
   const [experience, setExp] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [savedPdfBase64, setSavedPdfBase64] = useState("");
   const [result, setResult] = useState<InterviewData | null>(null);
 
   function handleFileChange(f: File) {
@@ -220,6 +317,7 @@ const InterviewPrep = () => {
 
     setError("");
     setFile(f);
+    setSavedPdfBase64("");
   }
 
   async function handleSubmit() {
@@ -229,7 +327,7 @@ const InterviewPrep = () => {
     if (mode === "manual" && (!skills.length || !experience.trim())) {
       return setError("Please add at least one skill and your experience.");
     }
-    if (mode === "resume" && !file) {
+    if (mode === "resume" && !file && !savedPdfBase64) {
       return setError("Please upload your resume pdf.");
     }
 
@@ -246,7 +344,7 @@ const InterviewPrep = () => {
         payload.skills = skills;
         payload.experience = experience;
       } else {
-        payload.pdfBase64 = await toBase64(file!);
+        payload.pdfBase64 = savedPdfBase64 || (await toBase64(file!));
       }
 
       const { data } = await axios.post(`${server}/api/ai/interview`, payload, {
@@ -357,11 +455,31 @@ const InterviewPrep = () => {
             </div>
             <div className="text-center">
               <p className="font-semibold text-white/80">
-                {file ? file.name : "Drop your resume here"}
+                {file
+                  ? file.name
+                  : savedPdfBase64
+                  ? `Using Master Resume: ${
+                      user?.defaultResumeName || "PDF"
+                    }`
+                  : "Drop your resume here"}
               </p>
               <p className="text-white/35 text-sm mt-0.5">
                 or click to browse • PDF only • max 5MB
               </p>
+              {user?.defaultResumeBase64 && !savedPdfBase64 && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setFile(null);
+                    setSavedPdfBase64(user.defaultResumeBase64!);
+                    setError("");
+                  }}
+                  className="btn-primary px-3.5 py-1.5 rounded-full text-xs mt-2"
+                >
+                  Use Saved Master Resume ({user.defaultResumeName || "PDF"})
+                </button>
+              )}
             </div>
             <input
               type="file"

@@ -4,6 +4,11 @@ export interface IUser extends Document {
   name: string;
   email: string;
   image: string;
+  password?: string;
+  authProvider: "google" | "local" | "both";
+  targetRole?: string;
+  defaultResumeName?: string;
+  defaultResumeBase64?: string;
   subscription: Date | null;
   freeRequestsUsed: number;
 
@@ -16,22 +21,45 @@ const schema: Schema<IUser> = new Schema(
     name: {
       type: String,
       required: true,
+      trim: true,
     },
     email: {
       type: String,
       required: true,
       unique: true,
+      lowercase: true,
+      trim: true,
     },
     image: {
       type: String,
-      required: true,
+      default: "/user.png",
     },
-
+    password: {
+      type: String,
+      select: false,
+    },
+    authProvider: {
+      type: String,
+      enum: ["google", "local", "both"],
+      default: "google",
+    },
+    targetRole: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+    defaultResumeName: {
+      type: String,
+      default: "",
+    },
+    defaultResumeBase64: {
+      type: String,
+      default: "",
+    },
     subscription: {
       type: Date,
       default: null,
     },
-
     freeRequestsUsed: { type: Number, default: 0 },
   },
   { timestamps: true }

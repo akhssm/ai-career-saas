@@ -3,6 +3,10 @@ export interface User {
   name: string;
   email: string;
   image: string;
+  authProvider?: "google" | "local" | "both";
+  targetRole?: string;
+  defaultResumeName?: string;
+  defaultResumeBase64?: string;
   subscription: Date | null;
   freeRequestsUsed: number;
 }
@@ -163,6 +167,27 @@ export interface HistoryItem {
   meta?: Record<string, unknown>;
   result: HistoryResult;
   createdAt: string;
+}
+
+export type ApplicationStatus =
+  | "saved"
+  | "applied"
+  | "interview"
+  | "offer"
+  | "rejected";
+
+export interface JobApplication {
+  _id: string;
+  role: string;
+  company: string;
+  location: string;
+  salary: string;
+  jobUrl: string;
+  status: ApplicationStatus;
+  notes: string;
+  appliedAt?: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface PaymentRecord {

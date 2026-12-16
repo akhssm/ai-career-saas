@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 
 function Footer() {
   return (
-    <footer className="border-t border-white/6 px-6 md:px-12 py-10 flex flex-col md:flex-row items-center justify-between gap-4 text-white/25 text-xs">
+    <footer className="border-t border-white/6 px-6 md:px-12 py-6 flex flex-col md:flex-row items-center justify-between gap-4 text-white/25 text-xs">
       <span
         style={{ fontFamily: "'Syne', sans-serif" }}
         className="font-bold text-white/40 text-sm"

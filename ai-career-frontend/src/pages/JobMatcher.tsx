@@ -1,10 +1,13 @@
 import { useRef, useState } from "react";
+import toast from "react-hot-toast";
+import { useAppData } from "../context/AppContext";
 import type { Job, LiveJob } from "../types";
 import { getErrorMessage, matchBg, matchColor, toBase64 } from "../utils";
 import axios from "axios";
 import { server } from "../main";
 import {
   AlertCircle,
+  BookmarkPlus,
   Briefcase,
   ChevronRight,
   ExternalLink,
@@ -22,11 +25,13 @@ interface Result {
 }
 
 const JobMatcherPage = () => {
+  const { user } = useAppData();
   const [mode, setMode] = useState<"manual" | "resume">("manual");
   const [skills, setSkills] = useState<string[]>([]);
   const [skillInput, setskill] = useState("");
   const [experience, setExp] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [savedPdfBase64, setSavedPdfBase64] = useState("");
   const [result, setResult] = useState<Result | null>(null);
   const [liveJobs, setLiveJobs] = useState<LiveJob[]>([]);
   const [liveLoading, setLiveLoading] = useState(false);
@@ -49,6 +54,35 @@ const JobMatcherPage = () => {
 
     setError("");
     setFile(f);
+    setSavedPdfBase64("");
+  }
+
+  async function saveToTracker(item: {
+    role: string;
+    company: string;
+    location: string;
+    salary?: string;
+    jobUrl?: string;
+  }) {
+    try {
+      await axios.post(
+        `${server}/api/applications`,
+        {
+          role: item.role,
+          company: item.company,
+          location: item.location,
+          salary: item.salary || "",
+          jobUrl: item.jobUrl || "",
+          status: "saved",
+        },
+        {
+          headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+        }
+      );
+      toast.success("Saved to Job Tracker");
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, "Could not save to tracker"));
+    }
   }
 
   async function handleSubmit() {
@@ -58,7 +92,7 @@ const JobMatcherPage = () => {
     if (mode === "manual" && (!skills.length || !experience.trim())) {
       return setError("Please add at least one skill and your experience.");
     }
-    if (mode === "resume" && !file) {
+    if (mode === "resume" && !file && !savedPdfBase64) {
       return setError("Please upload your resume pdf.");
     }
 
@@ -72,7 +106,7 @@ const JobMatcherPage = () => {
       } =
         mode === "manual"
           ? { mode, skills, experience }
-          : { mode, pdfBase64: await toBase64(file!) };
+          : { mode, pdfBase64: savedPdfBase64 || (await toBase64(file!)) };
 
       const { data } = await axios.post(
         `${server}/api/ai/job-matcher`,
@@ -209,11 +243,29 @@ const JobMatcherPage = () => {
             </div>
             <div className="text-center">
               <p className="font-semibold text-white/80">
-                {file ? file.name : "Drop your resume here"}
+                {file
+                  ? file.name
+                  : savedPdfBase64
+                  ? `Using Master Resume: ${user?.defaultResumeName || "PDF"}`
+                  : "Drop your resume here"}
               </p>
               <p className="text-white/35 text-sm mt-0.5">
                 or click to browse • PDF only • max 5MB
               </p>
+              {user?.defaultResumeBase64 && !savedPdfBase64 && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setFile(null);
+                    setSavedPdfBase64(user.defaultResumeBase64!);
+                    setError("");
+                  }}
+                  className="btn-primary px-3.5 py-1.5 rounded-full text-xs mt-2"
+                >
+                  Use Saved Master Resume ({user.defaultResumeName || "PDF"})
+                </button>
+              )}
             </div>
             <input
               type="file"
@@ -343,6 +395,20 @@ const JobMatcherPage = () => {
                   >
                     Indeed <ExternalLink size={10} />
                   </a>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      saveToTracker({
+                        role: job.title,
+                        company: job.company,
+                        location: job.location,
+                      })
+                    }
+                    className="feature-pill gap-1.5 hover:border-indigo-400/40 hover:text-white cursor-pointer"
+                  >
+                    <BookmarkPlus size={11} className="text-indigo-400" /> Save
+                    to Tracker
+                  </button>
                 </div>
               </div>
             ))}
@@ -360,31 +426,48 @@ const JobMatcherPage = () => {
                 </div>
                 <div className="grid sm:grid-cols-2 gap-3">
                   {liveJobs.map((lj) => (
-                    <a
+                    <div
                       key={lj.id}
-                      href={lj.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="p-4 rounded-xl bg-white/4 border border-white/8 hover:border-emerald-400/30 transition-colors flex flex-col gap-1.5"
+                      className="p-4 rounded-xl bg-white/4 border border-white/8 hover:border-emerald-400/30 transition-colors flex flex-col gap-2"
                     >
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="text-sm font-semibold text-white/85">
+                      <a
+                        href={lj.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex items-start justify-between gap-2"
+                      >
+                        <span className="text-sm font-semibold text-white/85 hover:underline">
                           {lj.title}
                         </span>
                         <ExternalLink
                           size={12}
                           className="text-white/35 shrink-0 mt-1"
                         />
-                      </div>
+                      </a>
                       <span className="text-xs text-white/45">
                         {lj.company} • {lj.location}
                       </span>
-                      {lj.salary && (
+                      <div className="flex items-center justify-between gap-2 mt-auto pt-1">
                         <span className="text-[11px] text-emerald-400/80">
-                          {lj.salary}
+                          {lj.salary || lj.type}
                         </span>
-                      )}
-                    </a>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            saveToTracker({
+                              role: lj.title,
+                              company: lj.company,
+                              location: lj.location,
+                              salary: lj.salary,
+                              jobUrl: lj.url,
+                            })
+                          }
+                          className="text-[11px] text-indigo-300 hover:text-indigo-200 cursor-pointer flex items-center gap-1"
+                        >
+                          <BookmarkPlus size={11} /> Save
+                        </button>
+                      </div>
+                    </div>
                   ))}
                 </div>
               </div>

@@ -22,9 +22,11 @@ import {
   Upload,
   XCircle,
 } from "lucide-react";
+import { useAppData } from "../context/AppContext";
 import { ScoreRing } from "../ring";
 
 const AnalysePage = () => {
+  const { user } = useAppData();
   const [result, setResult] = useState<Analysis | null>(null);
   const [jobDescription, setJobDescription] = useState("");
   const [loading, setLoading] = useState(false);
@@ -32,23 +34,17 @@ const AnalysePage = () => {
 
   const fileRef = useRef<HTMLInputElement>(null);
 
-  async function handleFile(file: File) {
-    if (file.type !== "application/pdf")
-      return setError("Please upload a pdf file.");
-    if (file.size > 5 * 1024 * 1024)
-      return setError("File size should be less than 5MB.");
-
+  async function runAnalysis(pdfBase64: string, fileName: string) {
     setError("");
     setLoading(true);
     setResult(null);
     try {
-      const pdfBase64 = await toBase64(file);
       const { data } = await axios.post(
         `${server}/api/ai/analyse`,
         {
           pdfBase64,
           jobDescription: jobDescription.trim() || undefined,
-          fileName: file.name,
+          fileName,
         },
         {
           headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
@@ -60,6 +56,16 @@ const AnalysePage = () => {
     } finally {
       setLoading(false);
     }
+  }
+
+  async function handleFile(file: File) {
+    if (file.type !== "application/pdf")
+      return setError("Please upload a pdf file.");
+    if (file.size > 5 * 1024 * 1024)
+      return setError("File size should be less than 5MB.");
+
+    const pdfBase64 = await toBase64(file);
+    await runAnalysis(pdfBase64, file.name);
   }
 
   const onDrop = (e: React.DragEvent) => {
@@ -107,6 +113,21 @@ const AnalysePage = () => {
               or click to browse • PDF only • max 5MB
             </p>
           </div>
+          {user?.defaultResumeBase64 && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                runAnalysis(
+                  user.defaultResumeBase64!,
+                  user.defaultResumeName || "Master_Resume.pdf"
+                );
+              }}
+              className="btn-primary px-4 py-2 rounded-full text-xs mt-1"
+            >
+              Use Saved Master Resume ({user.defaultResumeName || "PDF"})
+            </button>
+          )}
           {error && (
             <p className="text-red-400 text-sm flex items-center gap-1.5">
               <AlertCircle size={14} /> {error}

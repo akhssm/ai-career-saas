@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { useAppData } from "../context/AppContext";
 import type {
   Education,
   Experience,
@@ -8,11 +9,13 @@ import type {
 } from "../types";
 import {
   AlertCircle,
+  Check,
   ChevronDown,
   ChevronUp,
   Download,
   FileText,
   Loader2,
+  Pencil,
   Plus,
   Trash,
   Upload,
@@ -104,10 +107,13 @@ function Section({
 }
 
 const BuildResumePage = () => {
+  const { user } = useAppData();
   const [mode, setMode] = useState<"manual" | "improve">("manual");
   const [file, setFile] = useState<File | null>(null);
+  const [savedPdfBase64, setSavedPdfBase64] = useState("");
   const [result, setResult] = useState<ResumeData | null>(null);
   const [template, setTemplate] = useState<ResumeTemplate>("classic");
+  const [editing, setEditing] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
@@ -154,12 +160,14 @@ const BuildResumePage = () => {
 
     setError("");
     setFile(f);
+    setSavedPdfBase64("");
   }
 
   async function handleSubmit() {
     setError("");
     setResult(null);
-    if (mode === "improve" && !file) {
+    setEditing(false);
+    if (mode === "improve" && !file && !savedPdfBase64) {
       return setError("Please upload your resume pdf.");
     }
 
@@ -196,7 +204,7 @@ const BuildResumePage = () => {
             .filter(Boolean),
         };
       } else {
-        payload.pdfBase64 = await toBase64(file!);
+        payload.pdfBase64 = savedPdfBase64 || (await toBase64(file!));
       }
 
       const { data } = await axios.post(
@@ -592,11 +600,31 @@ const BuildResumePage = () => {
               </div>
               <div className="text-center">
                 <p className="font-semibold text-white/80">
-                  {file ? file.name : "Drop your resume here"}
+                  {file
+                    ? file.name
+                    : savedPdfBase64
+                    ? `Using Master Resume: ${
+                        user?.defaultResumeName || "PDF"
+                      }`
+                    : "Drop your resume here"}
                 </p>
                 <p className="text-white/35 text-sm mt-0.5">
                   or click to browse • PDF only • max 5MB
                 </p>
+                {user?.defaultResumeBase64 && !savedPdfBase64 && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setFile(null);
+                      setSavedPdfBase64(user.defaultResumeBase64!);
+                      setError("");
+                    }}
+                    className="btn-primary px-3.5 py-1.5 rounded-full text-xs mt-2"
+                  >
+                    Use Saved Master Resume ({user.defaultResumeName || "PDF"})
+                  </button>
+                )}
               </div>
               <input
                 type="file"
@@ -641,32 +669,149 @@ const BuildResumePage = () => {
         {result && !loading && (
           <div className="flex flex-col gap-4">
             <div className="glass-card p-3 flex items-center justify-between flex-wrap gap-2">
-              <span className="text-xs text-white/40 uppercase tracking-widest px-2">
-                Template
-              </span>
-              <div className="flex gap-1.5">
-                {(
-                  [
-                    { id: "classic", label: "Classic ATS" },
-                    { id: "modern", label: "Modern Tech" },
-                    { id: "executive", label: "Executive" },
-                  ] as const
-                ).map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => setTemplate(t.id)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                      template === t.id
-                        ? "btn-primary"
-                        : "bg-white/5 text-white/50 hover:text-white"
-                    }`}
-                  >
-                    {t.label}
-                  </button>
-                ))}
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-xs text-white/40 uppercase tracking-widest px-2">
+                  Template
+                </span>
+                <div className="flex gap-1.5">
+                  {(
+                    [
+                      { id: "classic", label: "Classic ATS" },
+                      { id: "modern", label: "Modern Tech" },
+                      { id: "executive", label: "Executive" },
+                    ] as const
+                  ).map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setTemplate(t.id)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                        template === t.id
+                          ? "btn-primary"
+                          : "bg-white/5 text-white/50 hover:text-white"
+                      }`}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
               </div>
+
+              <button
+                type="button"
+                onClick={() => setEditing((v) => !v)}
+                className="feature-pill gap-1.5 cursor-pointer hover:border-white/25 hover:text-white"
+              >
+                {editing ? <Check size={12} /> : <Pencil size={12} />}
+                {editing ? "Done Editing" : "Edit Preview"}
+              </button>
             </div>
+
+            {editing && (
+              <div className="glass-card p-6 flex flex-col gap-4 border-indigo-500/30">
+                <p className="text-xs text-indigo-300 uppercase tracking-widest">
+                  Quick Inline Edit (updates PDF immediately)
+                </p>
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <input
+                    value={result.name}
+                    onChange={(e) =>
+                      setResult({ ...result, name: e.target.value })
+                    }
+                    placeholder="Full Name"
+                    className="input-field"
+                  />
+                  <input
+                    value={result.email}
+                    onChange={(e) =>
+                      setResult({ ...result, email: e.target.value })
+                    }
+                    placeholder="Email"
+                    className="input-field"
+                  />
+                  <input
+                    value={result.phone}
+                    onChange={(e) =>
+                      setResult({ ...result, phone: e.target.value })
+                    }
+                    placeholder="Phone"
+                    className="input-field"
+                  />
+                  <input
+                    value={result.location}
+                    onChange={(e) =>
+                      setResult({ ...result, location: e.target.value })
+                    }
+                    placeholder="Location"
+                    className="input-field"
+                  />
+                </div>
+                <textarea
+                  value={result.summary}
+                  onChange={(e) =>
+                    setResult({ ...result, summary: e.target.value })
+                  }
+                  rows={3}
+                  placeholder="Professional summary"
+                  className="input-field resize-y"
+                />
+                {result.experience?.map((exp, idx) => (
+                  <div
+                    key={idx}
+                    className="bg-white/4 border border-white/8 rounded-xl p-4 flex flex-col gap-2"
+                  >
+                    <input
+                      value={exp.title}
+                      onChange={(e) =>
+                        setResult({
+                          ...result,
+                          experience: result.experience.map((item, i) =>
+                            i === idx
+                              ? { ...item, title: e.target.value }
+                              : item
+                          ),
+                        })
+                      }
+                      placeholder="Job title"
+                      className="input-field"
+                    />
+                    <textarea
+                      value={exp.bullets.join("\n")}
+                      onChange={(e) =>
+                        setResult({
+                          ...result,
+                          experience: result.experience.map((item, i) =>
+                            i === idx
+                              ? { ...item, bullets: e.target.value.split("\n") }
+                              : item
+                          ),
+                        })
+                      }
+                      rows={3}
+                      placeholder="One bullet per line"
+                      className="input-field resize-y text-xs"
+                    />
+                  </div>
+                ))}
+                <input
+                  value={(result.skills?.technical || []).join(", ")}
+                  onChange={(e) =>
+                    setResult({
+                      ...result,
+                      skills: {
+                        ...result.skills,
+                        technical: e.target.value
+                          .split(",")
+                          .map((s) => s.trim())
+                          .filter(Boolean),
+                      },
+                    })
+                  }
+                  placeholder="Technical skills (comma-separated)"
+                  className="input-field"
+                />
+              </div>
+            )}
 
             <div
               className={`glass-card p-8 flex flex-col gap-5 text-sm ${

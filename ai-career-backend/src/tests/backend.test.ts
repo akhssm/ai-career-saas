@@ -10,6 +10,11 @@ import {
   verifyRazorpaySignature,
   verifyWebhookSignature,
 } from "../utils/paymentHelpers.js";
+import {
+  hashPassword,
+  validateCredentials,
+  verifyPassword,
+} from "../utils/password.js";
 
 function createMockRes() {
   const headers = new Map<string, string>();
@@ -150,5 +155,51 @@ describe("User quota methods", () => {
     freeUser.subscription = new Date(Date.now() + 86_400_000);
     assert.equal(freeUser.hasProAcess(), true);
     assert.equal(freeUser.canMakeRequest(), true);
+  });
+});
+
+describe("Password auth helpers", () => {
+  it("hashes and verifies passwords with unique salts", () => {
+    const h1 = hashPassword("supersecret1");
+    const h2 = hashPassword("supersecret1");
+    assert.notEqual(h1, h2);
+    assert.equal(verifyPassword("supersecret1", h1), true);
+    assert.equal(verifyPassword("wrongpassword", h1), false);
+    assert.equal(verifyPassword("supersecret1", "malformed"), false);
+  });
+
+  it("validates email, name, and minimum password length", () => {
+    assert.equal(
+      validateCredentials({
+        name: "",
+        email: "user@example.com",
+        password: "password123",
+        requireName: true,
+      }),
+      "Name is required"
+    );
+    assert.equal(
+      validateCredentials({
+        email: "bad-email",
+        password: "password123",
+      }),
+      "Please enter a valid email address"
+    );
+    assert.equal(
+      validateCredentials({
+        email: "user@example.com",
+        password: "123",
+      }),
+      "Password must be at least 6 characters"
+    );
+    assert.equal(
+      validateCredentials({
+        name: "Alex",
+        email: "user@example.com",
+        password: "password123",
+        requireName: true,
+      }),
+      null
+    );
   });
 });

@@ -1,12 +1,18 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import axios from "axios";
+import toast from "react-hot-toast";
 import {
   Calendar,
   Crown,
+  FileText,
   History,
+  KeyRound,
   LogOut,
   Mail,
   Receipt,
+  Save,
+  Trash2,
+  Upload,
   Zap,
 } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -14,13 +20,30 @@ import { HashLink } from "react-router-hash-link";
 import { useAppData } from "../context/AppContext";
 import { server } from "../main";
 import type { PaymentRecord } from "../types";
+import { getErrorMessage, toBase64 } from "../utils";
 
 const Account = () => {
-  const { user, LogoutUser } = useAppData();
+  const { user, setUser, LogoutUser } = useAppData();
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
+  const [name, setName] = useState(user?.name || "");
+  const [targetRole, setTargetRole] = useState(user?.targetRole || "");
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [savingPassword, setSavingPassword] = useState(false);
+
+  const resumeRef = useRef<HTMLInputElement>(null);
 
   const isPro = user?.subscription && new Date() < new Date(user.subscription);
   const freeLeft = Math.max(0, 3 - (user?.freeRequestsUsed ?? 0));
+  const hasPassword =
+    user?.authProvider === "local" || user?.authProvider === "both";
+
+  useEffect(() => {
+    setName(user?.name || "");
+    setTargetRole(user?.targetRole || "");
+  }, [user?.name, user?.targetRole]);
 
   useEffect(() => {
     const token = localStorage.getItem("token");
@@ -34,12 +57,82 @@ const Account = () => {
       .catch(() => {});
   }, []);
 
+  async function saveProfile(extra?: {
+    defaultResumeName?: string;
+    defaultResumeBase64?: string;
+  }) {
+    setSavingProfile(true);
+    try {
+      const { data } = await axios.put(
+        `${server}/api/user/profile`,
+        {
+          name: name.trim() || user?.name,
+          targetRole: targetRole.trim(),
+          ...extra,
+        },
+        {
+          headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+        }
+      );
+      setUser(data.user);
+      toast.success("Profile saved");
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, "Failed to update profile"));
+    } finally {
+      setSavingProfile(false);
+    }
+  }
+
+  async function handleMasterResumeUpload(file: File) {
+    if (file.type !== "application/pdf") {
+      toast.error("Please upload a PDF file");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("File size must be under 5MB");
+      return;
+    }
+
+    const pdfBase64 = await toBase64(file);
+    await saveProfile({
+      defaultResumeName: file.name,
+      defaultResumeBase64: pdfBase64,
+    });
+  }
+
+  async function handlePasswordSave(e: React.FormEvent) {
+    e.preventDefault();
+    if (newPassword.length < 6) {
+      toast.error("New password must be at least 6 characters");
+      return;
+    }
+
+    setSavingPassword(true);
+    try {
+      const { data } = await axios.put(
+        `${server}/api/user/password`,
+        { currentPassword, newPassword },
+        {
+          headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+        }
+      );
+      setUser(data.user);
+      setCurrentPassword("");
+      setNewPassword("");
+      toast.success(data.message || "Password updated");
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, "Could not update password"));
+    } finally {
+      setSavingPassword(false);
+    }
+  }
+
   return (
     <div className="bg-page flex items-start justify-center px-4 pt-28 pb-12">
       <div className="w-full max-w-xl flex flex-col gap-5">
         <div className="glass-card p-6 flex items-center gap-4">
           <img
-            src="/user.png"
+            src={user?.image || "/user.png"}
             alt={user?.name || "User"}
             className="w-16 h-16 rounded-2xl object-cover ring-2 ring-white/10"
           />
@@ -127,6 +220,135 @@ const Account = () => {
             )}
           </div>
         )}
+
+        <div className="glass-card p-6 flex flex-col gap-4">
+          <p className="text-xs text-white/35 uppercase tracking-widest flex items-center gap-1.5">
+            <FileText size={12} className="text-indigo-400" /> Master Profile &
+            Default Resume
+          </p>
+
+          <div className="grid sm:grid-cols-2 gap-3">
+            <div className="flex flex-col gap-1">
+              <label className="text-[11px] text-white/40">Display Name</label>
+              <input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="input-field"
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-[11px] text-white/40">Target Role</label>
+              <input
+                value={targetRole}
+                onChange={(e) => setTargetRole(e.target.value)}
+                placeholder="e.g. Frontend Engineer"
+                className="input-field"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between flex-wrap gap-3 bg-white/4 border border-white/8 rounded-xl p-3.5">
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-white/80 truncate">
+                {user?.defaultResumeName
+                  ? `Saved: ${user.defaultResumeName}`
+                  : "No default resume saved"}
+              </p>
+              <p className="text-[11px] text-white/35">
+                Reuse in Analyse, JobMatcher, CoverLetter & InterviewPrep in 1
+                click
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => resumeRef.current?.click()}
+                disabled={savingProfile}
+                className="feature-pill gap-1.5 cursor-pointer hover:border-white/25 hover:text-white"
+              >
+                <Upload size={11} />{" "}
+                {user?.defaultResumeName ? "Replace PDF" : "Upload PDF"}
+              </button>
+              {user?.defaultResumeName && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    saveProfile({
+                      defaultResumeName: "",
+                      defaultResumeBase64: "",
+                    })
+                  }
+                  aria-label="Remove saved resume"
+                  className="p-1.5 rounded-full text-red-400/70 hover:text-red-400 cursor-pointer"
+                >
+                  <Trash2 size={13} />
+                </button>
+              )}
+            </div>
+            <input
+              type="file"
+              ref={resumeRef}
+              accept=".pdf"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) handleMasterResumeUpload(f);
+                e.target.value = "";
+              }}
+            />
+          </div>
+
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => saveProfile()}
+              disabled={savingProfile}
+              className="btn-primary px-4 py-2 rounded-lg text-xs flex items-center gap-1.5"
+            >
+              <Save size={12} />{" "}
+              {savingProfile ? "Saving..." : "Save Profile"}
+            </button>
+          </div>
+        </div>
+
+        <form
+          onSubmit={handlePasswordSave}
+          className="glass-card p-6 flex flex-col gap-3"
+        >
+          <p className="text-xs text-white/35 uppercase tracking-widest flex items-center gap-1.5">
+            <KeyRound size={12} className="text-amber-400" />
+            {hasPassword ? "Change Password" : "Set a Password for Email Login"}
+          </p>
+          {hasPassword && (
+            <input
+              type="password"
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              placeholder="Current password"
+              className="input-field"
+            />
+          )}
+          <input
+            type="password"
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+            placeholder="New password (min 6 characters)"
+            className="input-field"
+          />
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              disabled={savingPassword}
+              className="feature-pill gap-1.5 px-4 py-2 cursor-pointer hover:border-white/25 hover:text-white"
+            >
+              {savingPassword
+                ? "Updating..."
+                : hasPassword
+                ? "Update Password"
+                : "Set Password"}
+            </button>
+          </div>
+        </form>
 
         <Link
           to="/history"

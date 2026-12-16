@@ -4,11 +4,13 @@ import { Link } from "react-router-dom";
 import { Menu, X } from "lucide-react";
 
 const NAV_LINKS = [
+  { to: "/dashboard", label: "Dashboard" },
   { to: "/analyse", label: "Analyse" },
   { to: "/jobmatcher", label: "JobMatcher" },
-  { to: "/resumebuilder", label: "ResumeBuilder" },
+  { to: "/resumebuilder", label: "Resume" },
   { to: "/coverletter", label: "CoverLetter" },
-  { to: "/interviewprep", label: "InterviewPrep" },
+  { to: "/interviewprep", label: "Interview" },
+  { to: "/tracker", label: "Tracker" },
   { to: "/history", label: "History" },
 ];
 
@@ -17,8 +19,8 @@ const Navbar = () => {
   const { isAuth, user } = useAppData();
 
   return (
-    <nav className="fixed top-0 inset-x-0 z-50 flex items-center justify-between px-6 md:px-12 py-4 border-b border-white/6 bg-[#080b14]/80 backdrop-blur-xl">
-      <Link to={"/"} className="flex items-center gap-2.5">
+    <nav className="fixed top-0 inset-x-0 z-50 flex items-center justify-between px-6 md:px-10 py-4 border-b border-white/6 bg-[#080b14]/80 backdrop-blur-xl">
+      <Link to={"/"} className="flex items-center gap-2.5 shrink-0">
         <div className="w-8 h-8 rounded-lg bg-linear-to-br from-indigo-500 to-emerald-400 flex caret-indigo-50 justify-center shadow-lg shadow-indigo-500/30 text-2xl">
           📚
         </div>
@@ -30,7 +32,7 @@ const Navbar = () => {
         </span>
       </Link>
 
-      <div className="hidden lg:flex items-center gap-7 text-sm text-white/50">
+      <div className="hidden xl:flex items-center gap-5 text-[13px] text-white/55">
         {NAV_LINKS.map((item) => (
           <Link
             key={item.to}
@@ -42,14 +44,14 @@ const Navbar = () => {
         ))}
       </div>
 
-      <div className="hidden lg:flex items-center gap-3">
+      <div className="hidden xl:flex items-center gap-3 shrink-0">
         {isAuth ? (
           <Link
             to={"/account"}
             className="flex items-center gap-2 hover:opacity-80 transition-opacity"
           >
             <img
-              src="/user.png"
+              src={user?.image || "/user.png"}
               alt=""
               className="w-8 h-8 rounded-full object-cover ring-2 ring-white/10"
             />
@@ -61,15 +63,15 @@ const Navbar = () => {
           <>
             <Link
               to={"/login"}
-              className="text-sm text-white/50 hover:text-white transition-colors px-4 py-2"
+              className="text-sm text-white/50 hover:text-white transition-colors px-3 py-2"
             >
               Sign in
             </Link>
             <Link
-              to={"/login"}
-              className="btn-primary text-sm px-5 py-2 rounded-lg"
+              to={"/signup"}
+              className="btn-primary text-sm px-4 py-2 rounded-lg"
             >
-              Get Started Free
+              Sign up
             </Link>
           </>
         )}
@@ -77,14 +79,14 @@ const Navbar = () => {
 
       {/* mobile view */}
       <button
-        className="lg:hidden text-white/60 hover:text-white"
+        className="xl:hidden text-white/60 hover:text-white"
         onClick={() => setOpen(!open)}
       >
         {open ? <X size={20} /> : <Menu size={20} />}
       </button>
 
       {open && (
-        <div className="absolute top-full inset-x-0 bg-[#080b14]/95 backdrop-blur-xl border-b border-white/6 flex flex-col gap-4 px-6 py-6 lg:hidden">
+        <div className="absolute top-full inset-x-0 bg-[#080b14]/95 backdrop-blur-xl border-b border-white/6 flex flex-col gap-4 px-6 py-6 xl:hidden">
           {NAV_LINKS.map((item) => (
             <Link
               key={item.to}
@@ -103,7 +105,7 @@ const Navbar = () => {
               className="flex items-center gap-2 hover:opacity-80 transition-opacity"
             >
               <img
-                src="/user.png"
+                src={user?.image || "/user.png"}
                 alt=""
                 className="w-8 h-8 rounded-full object-cover ring-2 ring-white/10"
               />
@@ -121,11 +123,11 @@ const Navbar = () => {
                 Sign in
               </Link>
               <Link
-                to={"/login"}
+                to={"/signup"}
                 onClick={() => setOpen(false)}
-                className="btn-primary text-sm px-5 py-2 rounded-lg"
+                className="btn-primary text-sm px-5 py-2 rounded-lg text-center"
               >
-                Get Started Free
+                Sign up
               </Link>
             </>
           )}

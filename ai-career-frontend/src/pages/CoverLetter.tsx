@@ -1,8 +1,10 @@
 import { useRef, useState } from "react";
 import axios from "axios";
 import toast from "react-hot-toast";
+import { useAppData } from "../context/AppContext";
 import {
   AlertCircle,
+  BookmarkPlus,
   Check,
   Copy,
   Download,
@@ -18,13 +20,15 @@ import { downloadCoverLetterPDF, getErrorMessage, toBase64 } from "../utils";
 const TONES = ["Professional", "Enthusiastic", "Concise", "Executive"] as const;
 
 const CoverLetterPage = () => {
+  const { user } = useAppData();
   const [mode, setMode] = useState<"resume" | "manual">("resume");
-  const [targetRole, setTargetRole] = useState("");
+  const [targetRole, setTargetRole] = useState(user?.targetRole || "");
   const [company, setCompany] = useState("");
   const [tone, setTone] = useState<string>("Professional");
   const [jobDescription, setJobDescription] = useState("");
   const [background, setBackground] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [savedPdfBase64, setSavedPdfBase64] = useState("");
   const [result, setResult] = useState<CoverLetterData | null>(null);
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -38,6 +42,28 @@ const CoverLetterPage = () => {
       return setError("File size should be less than 5MB.");
     setError("");
     setFile(f);
+    setSavedPdfBase64("");
+  }
+
+  async function saveToTracker() {
+    if (!targetRole.trim() || !company.trim()) return;
+    try {
+      await axios.post(
+        `${server}/api/applications`,
+        {
+          role: targetRole.trim(),
+          company: company.trim(),
+          status: "saved",
+          notes: "Cover letter generated in CareerAI",
+        },
+        {
+          headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+        }
+      );
+      toast.success("Saved to Job Tracker");
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, "Could not save to tracker"));
+    }
   }
 
   async function handleSubmit() {
@@ -50,7 +76,7 @@ const CoverLetterPage = () => {
     if (mode === "manual" && !background.trim()) {
       return setError("Please enter your background and key achievements.");
     }
-    if (mode === "resume" && !file) {
+    if (mode === "resume" && !file && !savedPdfBase64) {
       return setError("Please upload your resume PDF.");
     }
 
@@ -74,7 +100,7 @@ const CoverLetterPage = () => {
       if (mode === "manual") {
         payload.background = background.trim();
       } else {
-        payload.pdfBase64 = await toBase64(file!);
+        payload.pdfBase64 = savedPdfBase64 || (await toBase64(file!));
       }
 
       const { data } = await axios.post(
@@ -234,11 +260,29 @@ const CoverLetterPage = () => {
             </div>
             <div className="text-center">
               <p className="font-semibold text-white/80 text-sm">
-                {file ? file.name : "Drop your resume here"}
+                {file
+                  ? file.name
+                  : savedPdfBase64
+                  ? `Using Master Resume: ${user?.defaultResumeName || "PDF"}`
+                  : "Drop your resume here"}
               </p>
               <p className="text-white/35 text-xs mt-0.5">
                 PDF only • max 5MB
               </p>
+              {user?.defaultResumeBase64 && !savedPdfBase64 && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setFile(null);
+                    setSavedPdfBase64(user.defaultResumeBase64!);
+                    setError("");
+                  }}
+                  className="btn-primary px-3.5 py-1.5 rounded-full text-xs mt-2"
+                >
+                  Use Saved Master Resume ({user.defaultResumeName || "PDF"})
+                </button>
+              )}
             </div>
             <input
               type="file"
@@ -291,6 +335,14 @@ const CoverLetterPage = () => {
                 </p>
               </div>
               <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={saveToTracker}
+                  className="feature-pill gap-1.5 cursor-pointer hover:border-indigo-400/40 hover:text-white"
+                >
+                  <BookmarkPlus size={12} className="text-indigo-400" /> Save
+                  to Tracker
+                </button>
                 <button
                   type="button"
                   onClick={handleCopy}
