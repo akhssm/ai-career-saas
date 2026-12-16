@@ -53,6 +53,9 @@ function PlanCTA({
   highlight: boolean;
 }) {
   const { isAuth, user, setUser } = useAppData();
+  const navigate = useNavigate();
+  const [loading, setLoading] = useState(false);
+
   const isPro =
     isAuth && user?.subscription && new Date() < new Date(user.subscription);
 
@@ -74,76 +77,89 @@ function PlanCTA({
     }
   }
 
-  const navigate = useNavigate();
-
-  const [loading, setLoading] = useState(false);
-
   const handleSubscribe = async (price: any) => {
     const token = localStorage.getItem("token");
-    setLoading(true);
-    let duration;
-
-    if (price === "₹299") {
-      duration = 1;
-    } else {
-      duration = 6;
+    if (!token) {
+      navigate("/login");
+      return;
     }
 
-    const {
-      data: { order },
-    } = await axios.post(
-      `${server}/api/payment/checkout`,
-      { duration },
-      {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      }
-    );
+    setLoading(true);
+    const duration = price === "₹299" ? 1 : 6;
 
-    const options = {
-      key: import.meta.env.VITE_RAZORPAY_KEY || "", // Enter the Key ID generated from the Dashboard
-      amount: order.id, // Amount is in currency subunits.
-      currency: "INR",
-      name: "Career AI", //your business name
-      description: "Find job easily",
-      order_id: order.id, // This is a sample Order ID. Pass the `id` obtained in the response of Step 1
-
-      handler: async function (response: any) {
-        const { razorpay_order_id, razorpay_payment_id, razorpay_signature } =
-          response;
-
-        try {
-          const { data } = await axios.post(
-            `${server}/api/payment/verify`,
-            {
-              razorpay_order_id,
-              razorpay_payment_id,
-              razorpay_signature,
-            },
-            {
-              headers: {
-                Authorization: `Bearer ${token}`,
-              },
-            }
-          );
-
-          toast.success(data.message);
-          setUser(data.updatedUser);
-          navigate("/account");
-          setLoading(false);
-        } catch (error: any) {
-          setLoading(false);
-          toast.error(error.response.data.message);
+    try {
+      const {
+        data: { order },
+      } = await axios.post(
+        `${server}/api/payment/checkout`,
+        { duration },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
         }
-      },
-      theme: {
-        color: "#F#7254",
-      },
-    };
+      );
 
-    const razorpay = new window.Razorpay(options);
-    razorpay.open();
+      if (!window.Razorpay) {
+        toast.error("Razorpay checkout failed to load");
+        setLoading(false);
+        return;
+      }
+
+      const options = {
+        key: import.meta.env.VITE_RAZORPAY_KEY || "", // Enter the Key ID generated from the Dashboard
+        amount: order.amount, // Amount is in currency subunits.
+        currency: "INR",
+        name: "Career AI", //your business name
+        description: "Find job easily",
+        order_id: order.id, // This is a sample Order ID. Pass the `id` obtained in the response of Step 1
+
+        handler: async function (response: any) {
+          const { razorpay_order_id, razorpay_payment_id, razorpay_signature } =
+            response;
+
+          try {
+            const { data } = await axios.post(
+              `${server}/api/payment/verify`,
+              {
+                razorpay_order_id,
+                razorpay_payment_id,
+                razorpay_signature,
+              },
+              {
+                headers: {
+                  Authorization: `Bearer ${token}`,
+                },
+              }
+            );
+
+            toast.success(data.message);
+            setUser(data.updatedUser);
+            navigate("/account");
+          } catch (error: any) {
+            toast.error(error?.response?.data?.message || "Payment failed");
+          } finally {
+            setLoading(false);
+          }
+        },
+        modal: {
+          ondismiss: () => {
+            setLoading(false);
+          },
+        },
+        theme: {
+          color: "#6366f1",
+        },
+      };
+
+      const razorpay = new window.Razorpay(options);
+      razorpay.open();
+    } catch (error: any) {
+      toast.error(
+        error?.response?.data?.message || "Unable to start checkout"
+      );
+      setLoading(false);
+    }
   };
 
   return (
