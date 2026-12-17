@@ -10,6 +10,13 @@
   [contenteditable="true"] {
     caret-color: auto;
   }
+  input[type="date"] {
+    color-scheme: dark;
+  }
+  input[type="date"]::-webkit-calendar-picker-indicator {
+    opacity: 0.85;
+    cursor: pointer;
+  }
   body {
     font-family: "DM Sans", sans-serif;
     @apply bg-[#080b14] text-white antialiased;
