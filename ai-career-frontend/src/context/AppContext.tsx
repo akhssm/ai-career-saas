@@ -1,6 +1,7 @@
 import axios from "axios";
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useState,
@@ -21,7 +22,7 @@ export const AppProvider = ({ children }: AppProps) => {
   const [isAuth, setIsAuth] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  async function fetchUser() {
+  const fetchUser = useCallback(async () => {
     const token = localStorage.getItem("token");
     if (!token) {
       setLoading(false);
@@ -46,7 +47,7 @@ export const AppProvider = ({ children }: AppProps) => {
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
 
   const LogoutUser = () => {
     localStorage.removeItem("token");
@@ -57,7 +58,7 @@ export const AppProvider = ({ children }: AppProps) => {
 
   useEffect(() => {
     fetchUser();
-  }, []);
+  }, [fetchUser]);
 
   return (
     <AppContext.Provider
@@ -68,11 +69,22 @@ export const AppProvider = ({ children }: AppProps) => {
         setLoading,
         setUser,
         user,
+        refreshUser: fetchUser,
         LogoutUser,
       }}
     >
       {children}
-      <Toaster />
+      <Toaster
+        position="top-right"
+        toastOptions={{
+          style: {
+            background: "#0f172a",
+            color: "#f8fafc",
+            border: "1px solid rgba(255, 255, 255, 0.12)",
+            fontSize: "13px",
+          },
+        }}
+      />
     </AppContext.Provider>
   );
 };

@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import axios from "axios";
 import {
-  AlertCircle,
   BookOpen,
   CheckCircle2,
   Loader2,
@@ -10,12 +9,13 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useAppData } from "../context/AppContext";
+import { AiErrorBanner } from "../components/AiHelpers";
 import { server } from "../main";
 import type { SkillRoadmapData } from "../types";
 import { getErrorMessage } from "../utils";
 
 const SkillRoadmapPage = () => {
-  const { user } = useAppData();
+  const { user, refreshUser } = useAppData();
   const [searchParams] = useSearchParams();
   const initialSkill = searchParams.get("skill") || "";
 
@@ -53,6 +53,7 @@ const SkillRoadmapPage = () => {
         }
       );
       setResult(data);
+      refreshUser();
     } catch (err: unknown) {
       setError(getErrorMessage(err, "Failed to generate roadmap"));
     } finally {
@@ -93,11 +94,7 @@ const SkillRoadmapPage = () => {
             />
           </div>
 
-          {error && (
-            <p className="text-red-400 text-xs flex items-center gap-1.5">
-              <AlertCircle size={13} /> {error}
-            </p>
-          )}
+          <AiErrorBanner error={error} />
 
           <button
             type="submit"

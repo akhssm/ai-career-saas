@@ -2,6 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import toast from "react-hot-toast";
 import { useAppData } from "../context/AppContext";
+import {
+  AiErrorBanner,
+  AiPageHeader,
+  MasterResumeButton,
+} from "../components/AiHelpers";
 import type {
   Education,
   Experience,
@@ -10,13 +15,13 @@ import type {
   ResumeTemplate,
 } from "../types";
 import {
-  AlertCircle,
   Check,
   ChevronDown,
   ChevronUp,
   Copy,
   Download,
   ExternalLink,
+  FileEdit,
   FileText,
   Loader2,
   Pencil,
@@ -118,12 +123,15 @@ interface FixContextState {
     feedbackNotes: string;
     atsScore?: number;
   };
+  resumeData?: ResumeData;
 }
 
 const BuildResumePage = () => {
-  const { user } = useAppData();
+  const { user, refreshUser } = useAppData();
   const location = useLocation();
-  const fixState = (location.state as FixContextState | null)?.fixContext;
+  const navState = location.state as FixContextState | null;
+  const fixState = navState?.fixContext;
+  const loadedResume = navState?.resumeData;
 
   const [mode, setMode] = useState<"manual" | "improve">(
     fixState ? "improve" : "manual"
@@ -135,8 +143,9 @@ const BuildResumePage = () => {
   const [feedbackNotes, setFeedbackNotes] = useState(
     fixState?.feedbackNotes || ""
   );
-  const [result, setResult] = useState<ResumeData | null>(null);
+  const [result, setResult] = useState<ResumeData | null>(loadedResume || null);
   const [template, setTemplate] = useState<ResumeTemplate>("classic");
+  const [paperView, setPaperView] = useState(false);
   const [editing, setEditing] = useState(false);
   const [shareUrl, setShareUrl] = useState("");
   const [sharing, setSharing] = useState(false);
@@ -151,6 +160,13 @@ const BuildResumePage = () => {
       setFeedbackNotes(fixState.feedbackNotes || "");
     }
   }, [fixState?.pdfBase64, fixState?.feedbackNotes]);
+
+  useEffect(() => {
+    if (loadedResume) {
+      setResult(loadedResume);
+      setEditing(false);
+    }
+  }, [loadedResume]);
 
   const [basics, setBasics] = useState({
     name: "",
@@ -281,6 +297,7 @@ const BuildResumePage = () => {
       );
 
       setResult(data);
+      refreshUser();
     } catch (error: unknown) {
       setError(getErrorMessage(error, "Failed to build resume"));
     } finally {
@@ -290,6 +307,12 @@ const BuildResumePage = () => {
   return (
     <div className="flex-1 pt-24 px-4 md:px-8 pb-12">
       <div className="max-w-3xl mx-auto flex flex-col gap-6">
+        <AiPageHeader
+          icon={FileEdit}
+          iconColor="text-pink-400"
+          title="AI Resume Builder"
+          subtitle="Build or upgrade your resume across 3 ATS templates, edit inline, share publicly, or export PDF."
+        />
         <div className="glass-card p-1.5 flex gap-1.5">
           {(["manual", "improve"] as const).map((m) => (
             <button
@@ -687,20 +710,17 @@ const BuildResumePage = () => {
                 <p className="text-white/35 text-sm mt-0.5">
                   or click to browse • PDF only • max 5MB
                 </p>
-                {user?.defaultResumeBase64 && !savedPdfBase64 && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
+                <div className="mt-2 flex justify-center">
+                  <MasterResumeButton
+                    hasMasterResume={user?.hasMasterResume}
+                    resumeName={user?.defaultResumeName}
+                    onLoaded={({ defaultResumeBase64 }) => {
                       setFile(null);
-                      setSavedPdfBase64(user.defaultResumeBase64!);
+                      setSavedPdfBase64(defaultResumeBase64);
                       setError("");
                     }}
-                    className="btn-primary px-3.5 py-1.5 rounded-full text-xs mt-2"
-                  >
-                    Use Saved Master Resume ({user.defaultResumeName || "PDF"})
-                  </button>
-                )}
+                  />
+                </div>
               </div>
               <input
                 type="file"
@@ -717,11 +737,7 @@ const BuildResumePage = () => {
           </>
         )}
 
-        {error && (
-          <p className="text-red-400 text-sm flex items-center gap-1.5">
-            <AlertCircle size={14} /> {error}
-          </p>
-        )}
+        <AiErrorBanner error={error} />
 
         {!loading && (
           <button
@@ -773,14 +789,28 @@ const BuildResumePage = () => {
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setEditing((v) => !v)}
-                className="feature-pill gap-1.5 cursor-pointer hover:border-white/25 hover:text-white"
-              >
-                {editing ? <Check size={12} /> : <Pencil size={12} />}
-                {editing ? "Done Editing" : "Edit Preview"}
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPaperView((v) => !v)}
+                  className={`feature-pill gap-1.5 cursor-pointer ${
+                    paperView
+                      ? "border-emerald-400/50 text-emerald-300"
+                      : "hover:border-white/25 hover:text-white"
+                  }`}
+                >
+                  <FileText size={12} />
+                  {paperView ? "Paper View" : "Dark View"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditing((v) => !v)}
+                  className="feature-pill gap-1.5 cursor-pointer hover:border-white/25 hover:text-white"
+                >
+                  {editing ? <Check size={12} /> : <Pencil size={12} />}
+                  {editing ? "Done Editing" : "Edit Preview"}
+                </button>
+              </div>
             </div>
 
             {editing && (
@@ -890,24 +920,36 @@ const BuildResumePage = () => {
             )}
 
             <div
-              className={`glass-card p-8 flex flex-col gap-5 text-sm ${
+              className={`${
+                paperView ? "paper-resume" : "glass-card"
+              } p-8 flex flex-col gap-5 text-sm ${
                 template === "executive" ? "font-serif" : "font-mono"
               }`}
             >
               <div
                 className={`border-b border-white/8 pb-5 ${
                   template === "modern"
-                    ? "bg-slate-900/70 -m-8 mb-2 p-8 rounded-t-2xl border-emerald-400/20"
+                    ? `${
+                        paperView ? "bg-slate-900" : "bg-slate-900/70"
+                      } -m-8 mb-2 p-8 rounded-t-2xl border-emerald-400/20`
                     : template === "executive"
                     ? "text-center border-white/20"
                     : ""
                 }`}
               >
-                <h2 className="text-2xl font-bold text-white">{result.name}</h2>
+                <h2
+                  className={`text-2xl font-bold ${
+                    template === "modern" && paperView
+                      ? "!text-white"
+                      : "text-white"
+                  }`}
+                >
+                  {result.name}
+                </h2>
                 <div
                   className={`flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs ${
                     template === "modern"
-                      ? "text-emerald-300/80"
+                      ? "!text-emerald-300"
                       : "text-white/40"
                   } ${template === "executive" ? "justify-center" : ""}`}
                 >

@@ -6,9 +6,17 @@ export interface User {
   authProvider?: "google" | "local" | "both";
   targetRole?: string;
   defaultResumeName?: string;
-  defaultResumeBase64?: string;
+  hasMasterResume?: boolean;
   subscription: Date | null;
   freeRequestsUsed: number;
+}
+
+export interface SharedResumeSummary {
+  shareId: string;
+  template: ResumeTemplate;
+  name: string;
+  views: number;
+  createdAt: string;
 }
 
 export interface AppContextType {
@@ -18,6 +26,7 @@ export interface AppContextType {
   setUser: React.Dispatch<React.SetStateAction<User | null>>;
   setIsAuth: React.Dispatch<React.SetStateAction<boolean>>;
   setLoading: React.Dispatch<React.SetStateAction<boolean>>;
+  refreshUser: () => Promise<void>;
   LogoutUser: () => void;
 }
 

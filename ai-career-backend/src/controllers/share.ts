@@ -83,3 +83,27 @@ export const deleteShareLink = TryCatch(
     res.json({ message: "Share link removed" });
   }
 );
+
+export const listMyShares = TryCatch(
+  async (req: AuthenticatedRequest, res) => {
+    const userId = req.user?._id;
+    if (!userId) {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+
+    const items = await SharedResume.find({ userId })
+      .sort({ createdAt: -1 })
+      .limit(20)
+      .lean();
+
+    const shares = items.map((s) => ({
+      shareId: s.shareId,
+      template: s.template,
+      name: (s.resumeData as { name?: string })?.name || "Resume",
+      views: s.views,
+      createdAt: s.createdAt,
+    }));
+
+    res.json({ shares });
+  }
+);

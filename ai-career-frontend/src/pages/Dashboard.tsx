@@ -78,6 +78,13 @@ const QUICK_TOOLS = [
     Icon: BarChart3,
     color: "text-violet-400",
   },
+  {
+    to: "/plans",
+    title: "Plans & Billing",
+    desc: "Compare Free & Pro tiers",
+    Icon: Crown,
+    color: "text-amber-300",
+  },
 ];
 
 const DashboardPage = () => {
@@ -147,7 +154,7 @@ const DashboardPage = () => {
             </p>
           </div>
           <Link
-            to="/account"
+            to="/plans"
             className="feature-pill gap-1.5 hover:border-white/25 hover:text-white"
           >
             <Crown
@@ -156,7 +163,7 @@ const DashboardPage = () => {
             />
             {isPro
               ? "Pro Active"
-              : `${Math.max(0, 3 - (user?.freeRequestsUsed ?? 0))} Free Left`}
+              : `${Math.max(0, 3 - (user?.freeRequestsUsed ?? 0))} Free Left • Upgrade`}
           </Link>
         </div>
 

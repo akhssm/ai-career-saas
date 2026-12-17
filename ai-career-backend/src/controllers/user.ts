@@ -18,9 +18,14 @@ function signAuthToken(userId: unknown): string {
   });
 }
 
-function sanitizeUser(user: IUser) {
+function sanitizeUser(user: IUser, hasMasterResumeOverride?: boolean) {
   const obj = user.toObject();
   delete obj.password;
+  delete obj.defaultResumeBase64;
+  obj.hasMasterResume =
+    typeof hasMasterResumeOverride === "boolean"
+      ? hasMasterResumeOverride
+      : Boolean(user.defaultResumeName);
   return obj;
 }
 
@@ -149,8 +154,32 @@ export const loginUser = TryCatch(async (req, res) => {
 
 export const myProfile = TryCatch(async (req: AuthenticatedRequest, res) => {
   const user = req.user;
-  res.json(user);
+  if (!user) {
+    return res.status(401).json({ message: "Unauthorized" });
+  }
+  res.json(sanitizeUser(user));
 });
+
+export const getMasterResume = TryCatch(
+  async (req: AuthenticatedRequest, res) => {
+    const userId = req.user?._id;
+    if (!userId) {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+
+    const user = await User.findById(userId).select(
+      "+defaultResumeBase64 defaultResumeName"
+    );
+    if (!user || !user.defaultResumeBase64) {
+      return res.status(404).json({ message: "No master resume saved" });
+    }
+
+    res.json({
+      defaultResumeName: user.defaultResumeName || "Master_Resume.pdf",
+      defaultResumeBase64: user.defaultResumeBase64,
+    });
+  }
+);
 
 export const updateProfile = TryCatch(
   async (req: AuthenticatedRequest, res) => {
@@ -189,7 +218,7 @@ export const updateProfile = TryCatch(
 
     res.json({
       message: "Profile updated",
-      user: updatedUser,
+      user: updatedUser ? sanitizeUser(updatedUser) : null,
     });
   }
 );

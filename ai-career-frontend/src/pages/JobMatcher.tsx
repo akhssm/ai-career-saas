@@ -1,6 +1,11 @@
 import { useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { useAppData } from "../context/AppContext";
+import {
+  AiErrorBanner,
+  AiPageHeader,
+  MasterResumeButton,
+} from "../components/AiHelpers";
 import type { Job, LiveJob } from "../types";
 import {
   createSampleResumePDFBase64,
@@ -12,7 +17,6 @@ import {
 import axios from "axios";
 import { server } from "../main";
 import {
-  AlertCircle,
   BookmarkPlus,
   Briefcase,
   ChevronRight,
@@ -32,7 +36,7 @@ interface Result {
 }
 
 const JobMatcherPage = () => {
-  const { user } = useAppData();
+  const { user, refreshUser } = useAppData();
   const [mode, setMode] = useState<"manual" | "resume">("manual");
   const [skills, setSkills] = useState<string[]>([]);
   const [skillInput, setskill] = useState("");
@@ -126,6 +130,7 @@ const JobMatcherPage = () => {
       );
 
       setResult(data);
+      refreshUser();
       const firstTitle = data?.jobs?.[0]?.title;
       if (firstTitle) {
         fetchLiveOpenings(firstTitle);
@@ -158,6 +163,12 @@ const JobMatcherPage = () => {
   return (
     <div className="flex-1 pt-24 px-4 md:px-8 pb-12">
       <div className="max-w-3xl mx-auto flex flex-col gap-4">
+        <AiPageHeader
+          icon={Briefcase}
+          iconColor="text-emerald-400"
+          title="Smart Job Matcher"
+          subtitle="Find best-fit job roles, browse live remote openings, and save leads to your Tracker."
+        />
         <div className="glass-card p-1.5 flex gap-1.5">
           {(["manual", "resume"] as const).map((m) => (
             <button
@@ -260,20 +271,15 @@ const JobMatcherPage = () => {
                 or click to browse • PDF only • max 5MB
               </p>
               <div className="flex flex-wrap justify-center gap-2 mt-2">
-                {user?.defaultResumeBase64 && !savedPdfBase64 && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setFile(null);
-                      setSavedPdfBase64(user.defaultResumeBase64!);
-                      setError("");
-                    }}
-                    className="btn-primary px-3.5 py-1.5 rounded-full text-xs"
-                  >
-                    Use Saved Master Resume ({user.defaultResumeName || "PDF"})
-                  </button>
-                )}
+                <MasterResumeButton
+                  hasMasterResume={user?.hasMasterResume}
+                  resumeName={user?.defaultResumeName}
+                  onLoaded={({ defaultResumeBase64 }) => {
+                    setFile(null);
+                    setSavedPdfBase64(defaultResumeBase64);
+                    setError("");
+                  }}
+                />
                 <button
                   type="button"
                   onClick={async (e) => {
@@ -304,11 +310,7 @@ const JobMatcherPage = () => {
             />
           </div>
         )}
-        {error && (
-          <p className="text-red-400 text-sm flex items-center gap-1.5">
-            <AlertCircle size={14} /> {error}
-          </p>
-        )}
+        <AiErrorBanner error={error} />
 
         {!loading && (
           <button

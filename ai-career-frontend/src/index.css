@@ -99,6 +99,31 @@
            text-sm text-white placeholder:text-white/25 outline-none
            focus:border-indigo-500/50 transition-colors;
   }
+
+  /* ── White paper resume preview ── */
+  .paper-resume {
+    @apply bg-white text-slate-800 border border-slate-200 rounded-2xl shadow-2xl;
+  }
+  .paper-resume h1,
+  .paper-resume h2,
+  .paper-resume [class*="text-white"] {
+    color: #0f172a;
+  }
+  .paper-resume [class*="text-white/3"],
+  .paper-resume [class*="text-white/4"] {
+    color: #64748b;
+  }
+  .paper-resume [class*="text-white/5"],
+  .paper-resume [class*="text-white/6"],
+  .paper-resume [class*="text-white/7"] {
+    color: #334155;
+  }
+  .paper-resume [class*="border-white"] {
+    border-color: #e2e8f0;
+  }
+  .paper-resume .feature-pill {
+    @apply bg-slate-100 border-slate-200 text-slate-700;
+  }
 }
 
 /* ── Animations ── */

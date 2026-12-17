@@ -5,7 +5,7 @@ const PublicRoutes = () => {
   const { isAuth, loading } = useAppData();
   if (loading) return null;
 
-  return isAuth ? <Navigate to={"/"} replace /> : <Outlet />;
+  return isAuth ? <Navigate to={"/dashboard"} replace /> : <Outlet />;
 };
 
 export default PublicRoutes;

@@ -1,16 +1,23 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAppData } from "../context/AppContext";
+import {
+  AiErrorBanner,
+  AiPageHeader,
+  MasterResumeButton,
+} from "../components/AiHelpers";
 import type { AnswerFeedback, InterviewData, Question } from "../types";
 import {
   AlertCircle,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Clock,
   Code2,
   Download,
   FileText,
   Lightbulb,
   Loader2,
+  MessageSquare,
   Mic,
   MicOff,
   Send,
@@ -32,7 +39,9 @@ interface BrowserSpeechRecognition {
   lang: string;
   interimResults: boolean;
   continuous: boolean;
-  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onresult:
+    | ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void)
+    | null;
   onerror: (() => void) | null;
   onend: (() => void) | null;
   start: () => void;
@@ -49,16 +58,49 @@ function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
   return w.SpeechRecognition || w.webkitSpeechRecognition || null;
 }
 
-function QCard({ q, role }: { q: Question; role: string }) {
+function QCard({
+  q,
+  role,
+  onScored,
+}: {
+  q: Question;
+  role: string;
+  onScored: (questionId: number, score: number) => void;
+}) {
   const [open, setOpen] = useState(false);
   const [answer, setAnswer] = useState("");
   const [evaluating, setEvaluating] = useState(false);
   const [evalError, setEvalError] = useState("");
   const [feedback, setFeedback] = useState<AnswerFeedback | null>(null);
   const [listening, setListening] = useState(false);
+  const [secondsLeft, setSecondsLeft] = useState(120);
+  const [timerRunning, setTimerRunning] = useState(false);
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
 
   const supportsSpeech = Boolean(getSpeechRecognitionCtor());
+
+  useEffect(() => {
+    if (!timerRunning) return;
+    const id = window.setInterval(() => {
+      setSecondsLeft((prev) => {
+        if (prev <= 1) {
+          setTimerRunning(false);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [timerRunning]);
+
+  function toggleTimer() {
+    if (timerRunning) {
+      setTimerRunning(false);
+    } else {
+      if (secondsLeft === 0) setSecondsLeft(120);
+      setTimerRunning(true);
+    }
+  }
 
   function speakQuestion() {
     if (!("speechSynthesis" in window)) return;
@@ -105,6 +147,7 @@ function QCard({ q, role }: { q: Question; role: string }) {
       return;
     }
 
+    setTimerRunning(false);
     setEvalError("");
     setEvaluating(true);
     try {
@@ -123,6 +166,9 @@ function QCard({ q, role }: { q: Question; role: string }) {
         }
       );
       setFeedback(data);
+      if (typeof data?.score === "number") {
+        onScored(q.id, data.score);
+      }
     } catch (err: unknown) {
       setEvalError(
         getErrorMessage(err, "Unable to evaluate answer right now.")
@@ -131,6 +177,9 @@ function QCard({ q, role }: { q: Question; role: string }) {
       setEvaluating(false);
     }
   }
+
+  const mm = String(Math.floor(secondsLeft / 60)).padStart(1, "0");
+  const ss = String(secondsLeft % 60).padStart(2, "0");
 
   return (
     <div className="glass-card overflow-hidden">
@@ -166,15 +215,31 @@ function QCard({ q, role }: { q: Question; role: string }) {
               <Lightbulb size={13} className="text-amber-400 shrink-0 mt-0.5" />
               <p className="text-xs text-white/50 leading-relaxed">{q.hint}</p>
             </div>
-            {"speechSynthesis" in window && (
+            <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={speakQuestion}
-                className="feature-pill gap-1.5 cursor-pointer hover:border-white/25 hover:text-white shrink-0"
+                onClick={toggleTimer}
+                className={`feature-pill gap-1.5 cursor-pointer ${
+                  secondsLeft === 0
+                    ? "border-red-400/50 text-red-300"
+                    : timerRunning
+                    ? "border-amber-400/50 text-amber-300"
+                    : "hover:border-white/25 hover:text-white"
+                }`}
               >
-                <Volume2 size={11} className="text-indigo-400" /> Read Aloud
+                <Clock size={11} />
+                {timerRunning ? `Pause ${mm}:${ss}` : `Timer ${mm}:${ss}`}
               </button>
-            )}
+              {"speechSynthesis" in window && (
+                <button
+                  type="button"
+                  onClick={speakQuestion}
+                  className="feature-pill gap-1.5 cursor-pointer hover:border-white/25 hover:text-white shrink-0"
+                >
+                  <Volume2 size={11} className="text-indigo-400" /> Read Aloud
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="flex flex-col gap-2">
@@ -295,7 +360,7 @@ function QCard({ q, role }: { q: Question; role: string }) {
 }
 
 const InterviewPrep = () => {
-  const { user } = useAppData();
+  const { user, refreshUser } = useAppData();
   const [mode, setMode] = useState<"manual" | "resume">("manual");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -308,6 +373,7 @@ const InterviewPrep = () => {
   const [file, setFile] = useState<File | null>(null);
   const [savedPdfBase64, setSavedPdfBase64] = useState("");
   const [result, setResult] = useState<InterviewData | null>(null);
+  const [scores, setScores] = useState<Record<number, number>>({});
 
   function handleFileChange(f: File) {
     if (f.type !== "application/pdf")
@@ -323,6 +389,7 @@ const InterviewPrep = () => {
   async function handleSubmit() {
     setError("");
     setResult(null);
+    setScores({});
 
     if (mode === "manual" && (!skills.length || !experience.trim())) {
       return setError("Please add at least one skill and your experience.");
@@ -354,6 +421,7 @@ const InterviewPrep = () => {
       });
 
       setResult(data);
+      refreshUser();
     } catch (error: unknown) {
       setError(getErrorMessage(error, "Failed to generate questions."));
     } finally {
@@ -361,9 +429,23 @@ const InterviewPrep = () => {
     }
   }
 
+  const scoreValues = Object.values(scores);
+  const avgScore = scoreValues.length
+    ? Math.round(
+        scoreValues.reduce((sum, n) => sum + n, 0) / scoreValues.length
+      )
+    : null;
+
   return (
     <div className="flex-1 pt-24 px-4 md:px-8 pb-12">
       <div className="max-w-3xl mx-auto flex flex-col gap-4">
+        <AiPageHeader
+          icon={MessageSquare}
+          iconColor="text-amber-400"
+          title="Interactive Mock Interview Prep"
+          subtitle="Generate role-specific HR or Technical questions, practice with a 2-minute timer & voice mic, and get AI scoring."
+        />
+
         <div className="glass-card p-1.5 flex gap-1.5">
           {(["manual", "resume"] as const).map((m) => (
             <button
@@ -458,28 +540,23 @@ const InterviewPrep = () => {
                 {file
                   ? file.name
                   : savedPdfBase64
-                  ? `Using Master Resume: ${
-                      user?.defaultResumeName || "PDF"
-                    }`
+                  ? `Using Master Resume: ${user?.defaultResumeName || "PDF"}`
                   : "Drop your resume here"}
               </p>
               <p className="text-white/35 text-sm mt-0.5">
                 or click to browse • PDF only • max 5MB
               </p>
-              {user?.defaultResumeBase64 && !savedPdfBase64 && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
+              <div className="mt-2 flex justify-center">
+                <MasterResumeButton
+                  hasMasterResume={user?.hasMasterResume}
+                  resumeName={user?.defaultResumeName}
+                  onLoaded={({ defaultResumeBase64 }) => {
                     setFile(null);
-                    setSavedPdfBase64(user.defaultResumeBase64!);
+                    setSavedPdfBase64(defaultResumeBase64);
                     setError("");
                   }}
-                  className="btn-primary px-3.5 py-1.5 rounded-full text-xs mt-2"
-                >
-                  Use Saved Master Resume ({user.defaultResumeName || "PDF"})
-                </button>
-              )}
+                />
+              </div>
             </div>
             <input
               type="file"
@@ -495,11 +572,7 @@ const InterviewPrep = () => {
           </div>
         )}
 
-        {error && (
-          <p className="text-red-400 text-sm flex items-center gap-1.5">
-            <AlertCircle size={14} /> {error}
-          </p>
-        )}
+        <AiErrorBanner error={error} />
 
         {!loading && (
           <button
@@ -530,16 +603,30 @@ const InterviewPrep = () => {
                   practice
                 </p>
               </div>
-              <button
-                onClick={() => downloadInterview(result)}
-                className="feature-pill gap-2 cursor-pointer hover:border-white/20 transition-colors"
-              >
-                <Download size={11} /> Download PDF
-              </button>
+              <div className="flex items-center gap-2">
+                {avgScore !== null && (
+                  <span className={`feature-pill font-bold ${scoreColor(avgScore)}`}>
+                    Avg Practice: {avgScore}/100 ({scoreValues.length})
+                  </span>
+                )}
+                <button
+                  onClick={() => downloadInterview(result)}
+                  className="feature-pill gap-2 cursor-pointer hover:border-white/20 transition-colors"
+                >
+                  <Download size={11} /> Download PDF
+                </button>
+              </div>
             </div>
 
             {result.questions.map((q) => (
-              <QCard key={q.id} q={q} role={result.role} />
+              <QCard
+                key={q.id}
+                q={q}
+                role={result.role}
+                onScored={(id, s) =>
+                  setScores((prev) => ({ ...prev, [id]: s }))
+                }
+              />
             ))}
           </div>
         )}

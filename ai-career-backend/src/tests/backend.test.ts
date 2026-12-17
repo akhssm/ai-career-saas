@@ -158,6 +158,11 @@ describe("User quota methods", () => {
     assert.equal(freeUser.hasProAcess(), true);
     assert.equal(freeUser.canMakeRequest(), true);
   });
+
+  it("hides password and defaultResumeBase64 from default schema selection", () => {
+    assert.equal(User.schema.path("password").options.select, false);
+    assert.equal(User.schema.path("defaultResumeBase64").options.select, false);
+  });
 });
 
 describe("Password auth helpers", () => {

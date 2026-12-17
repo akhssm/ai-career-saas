@@ -66,6 +66,7 @@ const schema: Schema<IUser> = new Schema(
     },
     defaultResumeBase64: {
       type: String,
+      select: false,
       default: "",
     },
     subscription: {

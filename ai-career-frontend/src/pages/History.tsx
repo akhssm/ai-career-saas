@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import toast from "react-hot-toast";
 import {
@@ -8,6 +9,7 @@ import {
   Clock,
   Download,
   Loader2,
+  Pencil,
   Trash2,
 } from "lucide-react";
 import { server } from "../main";
@@ -189,6 +191,7 @@ function HistoryPreview({ item }: { item: HistoryItem }) {
 }
 
 const HistoryPage = () => {
+  const navigate = useNavigate();
   const [items, setItems] = useState<HistoryItem[]>([]);
   const [filter, setFilter] = useState<"all" | HistoryType>("all");
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -311,6 +314,20 @@ const HistoryPage = () => {
                     </div>
 
                     <div className="flex items-center gap-2">
+                      {item.type === "resume-build" && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            navigate("/resumebuilder", {
+                              state: { resumeData: item.result as ResumeData },
+                            })
+                          }
+                          className="feature-pill gap-1.5 cursor-pointer hover:border-indigo-400/40 hover:text-white"
+                        >
+                          <Pencil size={11} className="text-indigo-400" /> Open
+                          in Builder
+                        </button>
+                      )}
                       {canExport(item.type) && (
                         <button
                           type="button"

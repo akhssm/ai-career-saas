@@ -3,7 +3,10 @@ import axios from "axios";
 import toast from "react-hot-toast";
 import {
   Calendar,
+  Copy,
   Crown,
+  ExternalLink,
+  Eye,
   FileText,
   History,
   KeyRound,
@@ -11,20 +14,21 @@ import {
   Mail,
   Receipt,
   Save,
+  Share2,
   Trash2,
   Upload,
   Zap,
 } from "lucide-react";
 import { Link } from "react-router-dom";
-import { HashLink } from "react-router-hash-link";
 import { useAppData } from "../context/AppContext";
 import { server } from "../main";
-import type { PaymentRecord } from "../types";
+import type { PaymentRecord, SharedResumeSummary } from "../types";
 import { getErrorMessage, toBase64 } from "../utils";
 
 const Account = () => {
   const { user, setUser, LogoutUser } = useAppData();
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
+  const [shares, setShares] = useState<SharedResumeSummary[]>([]);
   const [name, setName] = useState(user?.name || "");
   const [targetRole, setTargetRole] = useState(user?.targetRole || "");
   const [savingProfile, setSavingProfile] = useState(false);
@@ -49,13 +53,28 @@ const Account = () => {
     const token = localStorage.getItem("token");
     if (!token) return;
 
+    const headers = { Authorization: `Bearer ${token}` };
     axios
-      .get(`${server}/api/payment/history`, {
-        headers: { Authorization: `Bearer ${token}` },
-      })
+      .get(`${server}/api/payment/history`, { headers })
       .then(({ data }) => setPayments(data?.payments || []))
       .catch(() => {});
+    axios
+      .get(`${server}/api/share/mine`, { headers })
+      .then(({ data }) => setShares(data?.shares || []))
+      .catch(() => {});
   }, []);
+
+  async function revokeShare(shareId: string) {
+    try {
+      await axios.delete(`${server}/api/share/${shareId}`, {
+        headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+      });
+      setShares((prev) => prev.filter((s) => s.shareId !== shareId));
+      toast.success("Share link revoked");
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, "Could not revoke link"));
+    }
+  }
 
   async function saveProfile(extra?: {
     defaultResumeName?: string;
@@ -185,12 +204,12 @@ const Account = () => {
             )}
           </div>
           {!isPro && (
-            <HashLink
-              to={"/#pricing"}
+            <Link
+              to="/plans"
               className="btn-primary text-xs font-semibold px-4 py-2 rounded-lg whitespace-nowrap"
             >
               Upgrade
-            </HashLink>
+            </Link>
           )}
         </div>
 
@@ -365,6 +384,67 @@ const Account = () => {
           </div>
           <span className="text-xs text-indigo-300">Open →</span>
         </Link>
+
+        {shares.length > 0 && (
+          <div className="glass-card p-6 flex flex-col gap-3">
+            <p className="text-xs text-white/35 uppercase tracking-widest flex items-center gap-1.5">
+              <Share2 size={12} className="text-indigo-400" /> My Shared Resume
+              Links
+            </p>
+            <div className="flex flex-col gap-2">
+              {shares.map((s) => {
+                const url = `${window.location.origin}/r/${s.shareId}`;
+                return (
+                  <div
+                    key={s.shareId}
+                    className="flex items-center justify-between gap-2 bg-white/4 rounded-xl px-4 py-3 border border-white/6 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-semibold text-white/85 truncate">
+                        {s.name} ({s.template})
+                      </p>
+                      <p className="text-white/40 flex items-center gap-2 mt-0.5">
+                        <span className="flex items-center gap-1">
+                          <Eye size={11} /> {s.views} views
+                        </span>
+                        <span>• /r/{s.shareId}</span>
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(url);
+                          toast.success("Copied!");
+                        }}
+                        className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-white/60 hover:text-white cursor-pointer"
+                        title="Copy link"
+                      >
+                        <Copy size={12} />
+                      </button>
+                      <Link
+                        to={`/r/${s.shareId}`}
+                        target="_blank"
+                        className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-white/60 hover:text-white"
+                        title="Open public view"
+                      >
+                        <ExternalLink size={12} />
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => revokeShare(s.shareId)}
+                        className="p-1.5 rounded-lg text-red-400/70 hover:text-red-400 hover:bg-red-500/10 cursor-pointer"
+                        title="Revoke link"
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {payments.length > 0 && (
           <div className="glass-card p-6 flex flex-col gap-3">

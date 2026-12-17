@@ -2,13 +2,13 @@ import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
 import {
-  AlertCircle,
   ArrowRight,
   Briefcase,
   CheckCircle2,
   ChevronRight,
   Download,
   Loader2,
+  ScanText,
   Sparkles,
   Target,
   Upload,
@@ -17,6 +17,11 @@ import {
 } from "lucide-react";
 import { server } from "../main";
 import { useAppData } from "../context/AppContext";
+import {
+  AiErrorBanner,
+  AiPageHeader,
+  MasterResumeButton,
+} from "../components/AiHelpers";
 import { ScoreRing } from "../ring";
 import type { Analysis } from "../types";
 import {
@@ -31,7 +36,7 @@ import {
 } from "../utils";
 
 const AnalysePage = () => {
-  const { user } = useAppData();
+  const { user, refreshUser } = useAppData();
   const navigate = useNavigate();
   const [result, setResult] = useState<Analysis | null>(null);
   const [lastPdfBase64, setLastPdfBase64] = useState("");
@@ -59,6 +64,7 @@ const AnalysePage = () => {
         }
       );
       setResult(data);
+      refreshUser();
     } catch (error: unknown) {
       setError(getErrorMessage(error, "Analysis Failed. Please try again"));
     } finally {
@@ -125,6 +131,12 @@ const AnalysePage = () => {
   return (
     <div className="flex-1 pt-24 px-4 md:px-8 pb-12">
       <div className="max-w-3xl mx-auto flex flex-col gap-4">
+        <AiPageHeader
+          icon={ScanText}
+          title="ATS & Job Description Analyser"
+          subtitle="Check your ATS score, keyword gaps against any job posting, and rebuild your resume in 1 click."
+        />
+
         <div className="glass-card p-5 flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <label className="text-xs text-white/40 uppercase tracking-widest flex items-center gap-1.5">
@@ -162,21 +174,13 @@ const AnalysePage = () => {
             </p>
           </div>
           <div className="flex flex-wrap justify-center gap-2 mt-1">
-            {user?.defaultResumeBase64 && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  runAnalysis(
-                    user.defaultResumeBase64!,
-                    user.defaultResumeName || "Master_Resume.pdf"
-                  );
-                }}
-                className="btn-primary px-4 py-2 rounded-full text-xs"
-              >
-                Use Saved Master Resume ({user.defaultResumeName || "PDF"})
-              </button>
-            )}
+            <MasterResumeButton
+              hasMasterResume={user?.hasMasterResume}
+              resumeName={user?.defaultResumeName}
+              onLoaded={({ defaultResumeBase64, defaultResumeName }) =>
+                runAnalysis(defaultResumeBase64, defaultResumeName)
+              }
+            />
             <button
               type="button"
               onClick={(e) => {
@@ -189,12 +193,9 @@ const AnalysePage = () => {
               Resume
             </button>
           </div>
-          {error && (
-            <p className="text-red-400 text-sm flex items-center gap-1.5">
-              <AlertCircle size={14} /> {error}
-            </p>
-          )}
         </div>
+
+        <AiErrorBanner error={error} />
 
         <input
           type="file"

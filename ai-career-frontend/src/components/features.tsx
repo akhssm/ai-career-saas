@@ -12,7 +12,7 @@ function Features() {
           className="text-3xl md:text-5xl font-extrabold tracking-tight"
           style={{ fontFamily: "'Syne', sans-serif" }}
         >
-          Four tools. One <span className="text-gradient">career leap.</span>
+          Eight tools. One <span className="text-gradient">career leap.</span>
         </h2>
         <p className="text-white/40 mt-4 max-w-xl mx-auto">
           From your resume to the offer letter, we've got every step covered.

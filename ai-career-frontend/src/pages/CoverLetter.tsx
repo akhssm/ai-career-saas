@@ -3,7 +3,11 @@ import axios from "axios";
 import toast from "react-hot-toast";
 import { useAppData } from "../context/AppContext";
 import {
-  AlertCircle,
+  AiErrorBanner,
+  AiPageHeader,
+  MasterResumeButton,
+} from "../components/AiHelpers";
+import {
   BookmarkPlus,
   Check,
   Copy,
@@ -20,7 +24,7 @@ import { downloadCoverLetterPDF, getErrorMessage, toBase64 } from "../utils";
 const TONES = ["Professional", "Enthusiastic", "Concise", "Executive"] as const;
 
 const CoverLetterPage = () => {
-  const { user } = useAppData();
+  const { user, refreshUser } = useAppData();
   const [mode, setMode] = useState<"resume" | "manual">("resume");
   const [targetRole, setTargetRole] = useState(user?.targetRole || "");
   const [company, setCompany] = useState("");
@@ -113,6 +117,7 @@ const CoverLetterPage = () => {
         }
       );
       setResult(data);
+      refreshUser();
     } catch (err: unknown) {
       setError(getErrorMessage(err, "Failed to generate cover letter."));
     } finally {
@@ -145,6 +150,12 @@ const CoverLetterPage = () => {
   return (
     <div className="flex-1 pt-24 px-4 md:px-8 pb-12">
       <div className="max-w-3xl mx-auto flex flex-col gap-4">
+        <AiPageHeader
+          icon={FileText}
+          iconColor="text-sky-400"
+          title="AI Cover Letter Writer"
+          subtitle="Draft a tailored, concise cover letter matched to your target role, company, and job description."
+        />
         <div className="glass-card p-1.5 flex gap-1.5">
           {(["resume", "manual"] as const).map((m) => (
             <button
@@ -269,20 +280,17 @@ const CoverLetterPage = () => {
               <p className="text-white/35 text-xs mt-0.5">
                 PDF only • max 5MB
               </p>
-              {user?.defaultResumeBase64 && !savedPdfBase64 && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
+              <div className="mt-2 flex justify-center">
+                <MasterResumeButton
+                  hasMasterResume={user?.hasMasterResume}
+                  resumeName={user?.defaultResumeName}
+                  onLoaded={({ defaultResumeBase64 }) => {
                     setFile(null);
-                    setSavedPdfBase64(user.defaultResumeBase64!);
+                    setSavedPdfBase64(defaultResumeBase64);
                     setError("");
                   }}
-                  className="btn-primary px-3.5 py-1.5 rounded-full text-xs mt-2"
-                >
-                  Use Saved Master Resume ({user.defaultResumeName || "PDF"})
-                </button>
-              )}
+                />
+              </div>
             </div>
             <input
               type="file"
@@ -298,11 +306,7 @@ const CoverLetterPage = () => {
           </div>
         )}
 
-        {error && (
-          <p className="text-red-400 text-sm flex items-center gap-1.5">
-            <AlertCircle size={14} /> {error}
-          </p>
-        )}
+        <AiErrorBanner error={error} />
 
         {!loading && (
           <button

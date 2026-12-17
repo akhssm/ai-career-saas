@@ -1,6 +1,7 @@
 import express from "express";
 import {
   forgotPassword,
+  getMasterResume,
   loginUser,
   loginWithEmail,
   myProfile,
@@ -26,6 +27,7 @@ router.post("/login", authRateLimit, loginUser);
 router.post("/forgot-password", authRateLimit, forgotPassword);
 router.post("/reset-password", authRateLimit, resetPassword);
 router.get("/me", isAuth, myProfile);
+router.get("/master-resume", isAuth, getMasterResume);
 router.put("/profile", isAuth, updateProfile);
 router.put("/password", isAuth, updatePassword);
 

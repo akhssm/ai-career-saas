@@ -23,6 +23,7 @@ const TrackerPage = lazy(() => import("./pages/Tracker"));
 const LinkedinOptimizerPage = lazy(() => import("./pages/LinkedinOptimizer"));
 const SkillRoadmapPage = lazy(() => import("./pages/SkillRoadmap"));
 const PublicResumePage = lazy(() => import("./pages/PublicResume"));
+const PlansPage = lazy(() => import("./pages/Plans"));
 const NotFoundPage = lazy(() => import("./pages/NotFound"));
 const PrivacyPage = lazy(() =>
   import("./pages/Legal").then((m) => ({ default: m.PrivacyPage }))
@@ -88,6 +89,7 @@ const App = () => {
                     element={<LinkedinOptimizerPage />}
                   />
                   <Route path="/roadmap" element={<SkillRoadmapPage />} />
+                  <Route path="/plans" element={<PlansPage />} />
                 </Route>
                 <Route path="*" element={<NotFoundPage />} />
               </Routes>

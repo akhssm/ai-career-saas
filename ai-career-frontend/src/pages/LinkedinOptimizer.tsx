@@ -2,7 +2,6 @@ import { useRef, useState } from "react";
 import axios from "axios";
 import toast from "react-hot-toast";
 import {
-  AlertCircle,
   Check,
   Copy,
   FileText,
@@ -12,12 +11,13 @@ import {
   UserCheck,
 } from "lucide-react";
 import { useAppData } from "../context/AppContext";
+import { AiErrorBanner, MasterResumeButton } from "../components/AiHelpers";
 import { server } from "../main";
 import type { LinkedinData } from "../types";
 import { getErrorMessage, toBase64 } from "../utils";
 
 const LinkedinOptimizerPage = () => {
-  const { user } = useAppData();
+  const { user, refreshUser } = useAppData();
   const [mode, setMode] = useState<"resume" | "manual">("resume");
   const [targetRole, setTargetRole] = useState(user?.targetRole || "");
   const [company, setCompany] = useState("");
@@ -91,6 +91,7 @@ const LinkedinOptimizerPage = () => {
         }
       );
       setResult(data);
+      refreshUser();
     } catch (err: unknown) {
       setError(getErrorMessage(err, "Failed to optimize LinkedIn profile"));
     } finally {
@@ -204,20 +205,17 @@ const LinkedinOptimizerPage = () => {
               <p className="text-white/35 text-xs mt-0.5">
                 PDF only • max 5MB
               </p>
-              {user?.defaultResumeBase64 && !savedPdfBase64 && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
+              <div className="mt-2 flex justify-center">
+                <MasterResumeButton
+                  hasMasterResume={user?.hasMasterResume}
+                  resumeName={user?.defaultResumeName}
+                  onLoaded={({ defaultResumeBase64 }) => {
                     setFile(null);
-                    setSavedPdfBase64(user.defaultResumeBase64!);
+                    setSavedPdfBase64(defaultResumeBase64);
                     setError("");
                   }}
-                  className="btn-primary px-3.5 py-1.5 rounded-full text-xs mt-2"
-                >
-                  Use Saved Master Resume ({user.defaultResumeName || "PDF"})
-                </button>
-              )}
+                />
+              </div>
             </div>
             <input
               type="file"
@@ -233,11 +231,7 @@ const LinkedinOptimizerPage = () => {
           </div>
         )}
 
-        {error && (
-          <p className="text-red-400 text-sm flex items-center gap-1.5">
-            <AlertCircle size={14} /> {error}
-          </p>
-        )}
+        <AiErrorBanner error={error} />
 
         {!loading && (
           <button

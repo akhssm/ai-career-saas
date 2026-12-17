@@ -74,51 +74,51 @@ export const Features = [
     icon: ScanText,
     color: "from-indigo-500 to-violet-500",
     glow: "shadow-indigo-500/20",
-    title: "AI Resume Analyser",
-    desc: "Upload your resume and optionally paste a target job description to get an instant ATS score, keyword gap analysis, and section-by-section improvements.",
+    title: "AI Resume Analyser & 1-Click Fix",
+    desc: "Upload your resume and optionally paste a target job description to get an ATS score, keyword gap analysis, and 1-click AI resume rebuilding.",
     bullets: [
       "ATS score out of 100",
       "Job description keyword matching",
-      "Strengths & weaknesses breakdown",
-      "Downloadable report & saved history",
+      "7-day roadmaps for missing skills",
+      "1-click Fix & Rebuild bridge",
     ],
   },
   {
     icon: Briefcase,
     color: "from-emerald-500 to-teal-400",
     glow: "shadow-emerald-500/20",
-    title: "Smart Job Matcher & Cover Letters",
-    desc: "Discover roles aligned with your skills, inspect live remote openings, and generate tailored cover letters for every application.",
+    title: "Smart Job Matcher & Kanban Tracker",
+    desc: "Discover roles aligned with your skills, browse live remote openings, generate tailored cover letters, and track applications from Saved to Offer.",
     bullets: [
-      "Personalised job recommendations",
-      "Live remote job listings search",
+      "Personalised job matches + live jobs",
       "Tailored AI cover letter builder",
-      "One-click PDF & copy export",
+      "Kanban & List application tracker",
+      "Follow-up reminders & notes",
     ],
   },
   {
     icon: FileEdit,
     color: "from-pink-500 to-rose-400",
     glow: "shadow-pink-500/20",
-    title: "AI Resume Creator",
-    desc: "Build or upgrade your resume with AI-crafted bullet points across 3 ATS-friendly templates and instant PDF export.",
+    title: "Multi-Template Resume & LinkedIn Studio",
+    desc: "Build or upgrade your resume across 3 ATS templates, edit inline, share via a public link, and optimize your LinkedIn profile & outreach DMs.",
     bullets: [
-      "Auto-generated impact bullets",
-      "Classic, Modern & Executive templates",
-      "ATS-friendly formatting",
-      "Export as PDF instantly",
+      "Classic, Modern & Executive PDFs",
+      "Inline editor & public share links",
+      "SEO LinkedIn headlines & About",
+      "Cold referral & follow-up templates",
     ],
   },
   {
     icon: MessageSquare,
     color: "from-amber-500 to-orange-400",
     glow: "shadow-amber-500/20",
-    title: "Interactive Interview Prep",
-    desc: "Generate role-specific HR and technical questions, practice writing your answers, and receive instant AI scoring and model answers.",
+    title: "Voice & AI Mock Interview Prep",
+    desc: "Generate role-specific HR and technical questions, answer by voice or text with an optional timer, and get instant AI scoring & model answers.",
     bullets: [
-      "Resume-based question sets",
-      "Interactive answer grading",
-      "Model answer suggestions",
+      "Read-aloud & voice dictation mode",
+      "AI scoring & model answers",
+      "Saved history across all tools",
       "Behavioural & technical rounds",
     ],
   },
@@ -130,6 +130,17 @@ export const features = [
   { icon: Compass, label: "Career Guide" },
   { icon: MessageSquare, label: "Interview Prep" },
 ];
+
+export async function fetchMasterResumeBase64(
+  serverUrl: string
+): Promise<{ defaultResumeName: string; defaultResumeBase64: string }> {
+  const { data } = await axios.get(`${serverUrl}/api/user/master-resume`, {
+    headers: {
+      Authorization: `Bearer ${localStorage.getItem("token")}`,
+    },
+  });
+  return data;
+}
 
 export function getErrorMessage(err: unknown, fallback: string): string {
   if (axios.isAxiosError<{ message?: string }>(err)) {
