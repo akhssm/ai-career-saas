@@ -88,12 +88,30 @@ const Login = ({ initialMode }: LoginProps) => {
   }
 
   const handleGoogleLogin = async (authResult: { code?: string }) => {
+    if (!authResult?.code) {
+      toast.error("Google sign-in did not return an authorization code. Please try again.");
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
     try {
-      const { data } = await axios.post(`${server}/api/user/login`, {
-        code: authResult["code"],
-      });
-      finishLogin(data);
+      const postCode = () =>
+        axios.post(`${server}/api/user/login`, { code: authResult.code });
+
+      let res;
+      try {
+        res = await postCode();
+      } catch (firstErr: unknown) {
+        // Retry once if request failed before reaching backend (e.g. cold start/restart)
+        if (axios.isAxiosError(firstErr) && !firstErr.response) {
+          await new Promise((r) => setTimeout(r, 1000));
+          res = await postCode();
+        } else {
+          throw firstErr;
+        }
+      }
+      finishLogin(res.data);
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, "Problem while login"));
       setLoading(false);
@@ -103,7 +121,10 @@ const Login = ({ initialMode }: LoginProps) => {
   const googleLogin = useGoogleLogin({
     onSuccess: handleGoogleLogin,
     onError: () => {
-      toast.error("Problem while login");
+      toast.error("Google popup blocked or cancelled. Please try again.");
+      setLoading(false);
+    },
+    onNonOAuthError: () => {
       setLoading(false);
     },
     flow: "auth-code",

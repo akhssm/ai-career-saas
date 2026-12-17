@@ -1,6 +1,6 @@
 import axios from "axios";
 import jwt from "jsonwebtoken";
-import { oauth2client } from "../config/googleconfig.js";
+import { createOAuth2Client } from "../config/googleconfig.js";
 import TryCatch from "../middlewares/trycatch.js";
 import { AuthenticatedRequest } from "../middlewares/isAuth.js";
 import User, { IUser } from "../models/User.js";
@@ -116,14 +116,46 @@ export const loginUser = TryCatch(async (req, res) => {
     });
   }
 
-  const googleRes = await oauth2client.getToken(code);
-  oauth2client.setCredentials(googleRes.tokens);
+  const client = createOAuth2Client();
+  const googleRes = await client.getToken(code);
+  client.setCredentials(googleRes.tokens);
 
-  const userRes = await axios.get(
-    `https://www.googleapis.com/oauth2/v1/userinfo?alt=json&access_token=${googleRes.tokens.access_token}`
-  );
+  let email = "";
+  let name = "";
+  let picture = "";
 
-  const { email, name, picture } = userRes.data;
+  if (googleRes.tokens.id_token && process.env.GOOGLE_CLIENT_ID) {
+    const ticket = await client.verifyIdToken({
+      idToken: googleRes.tokens.id_token,
+      audience: process.env.GOOGLE_CLIENT_ID,
+    });
+    const payload = ticket.getPayload();
+    email = payload?.email || "";
+    name = payload?.name || "";
+    picture = payload?.picture || "";
+  }
+
+  if (!email) {
+    const userRes = await axios.get(
+      "https://www.googleapis.com/oauth2/v2/userinfo",
+      {
+        headers: {
+          Authorization: `Bearer ${googleRes.tokens.access_token}`,
+        },
+        timeout: 8000,
+      }
+    );
+    email = userRes.data?.email || "";
+    name = userRes.data?.name || name;
+    picture = userRes.data?.picture || picture;
+  }
+
+  if (!email) {
+    return res.status(400).json({
+      message: "Could not read Google account email",
+    });
+  }
+
   const normalizedEmail = String(email).trim().toLowerCase();
 
   let user = await User.findOne({ email: normalizedEmail });

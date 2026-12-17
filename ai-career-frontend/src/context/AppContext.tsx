@@ -17,6 +17,37 @@ interface AppProps {
   children: ReactNode;
 }
 
+let inFlightProfilePromise: Promise<User> | null = null;
+
+async function fetchProfileWithRetry(token: string): Promise<User> {
+  if (inFlightProfilePromise) return inFlightProfilePromise;
+
+  inFlightProfilePromise = (async () => {
+    try {
+      const { data } = await axios.get<User>(`${server}/api/user/me`, {
+        headers: { Authorization: `Bearer ${token}` },
+        timeout: 6000,
+      });
+      return data;
+    } catch (error: unknown) {
+      // Retry once after short backoff if backend was briefly restarting
+      if (axios.isAxiosError(error) && !error.response) {
+        await new Promise((r) => setTimeout(r, 1200));
+        const { data } = await axios.get<User>(`${server}/api/user/me`, {
+          headers: { Authorization: `Bearer ${token}` },
+          timeout: 6000,
+        });
+        return data;
+      }
+      throw error;
+    } finally {
+      inFlightProfilePromise = null;
+    }
+  })();
+
+  return inFlightProfilePromise;
+}
+
 export const AppProvider = ({ children }: AppProps) => {
   const [user, setUser] = useState<User | null>(null);
   const [isAuth, setIsAuth] = useState(false);
@@ -30,12 +61,7 @@ export const AppProvider = ({ children }: AppProps) => {
     }
 
     try {
-      const { data } = await axios.get(`${server}/api/user/me`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
+      const data = await fetchProfileWithRetry(token);
       setUser(data);
       setIsAuth(true);
     } catch (error: unknown) {
