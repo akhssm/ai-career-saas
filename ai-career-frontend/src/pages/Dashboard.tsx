@@ -18,9 +18,9 @@ import {
 } from "lucide-react";
 import { useAppData } from "../context/AppContext";
 import { server } from "../main";
-import { DonutChart, HorizontalBarGraph, VerticalBarChart } from "../components/Charts";
+import { DonutChart, HorizontalBarGraph } from "../components/Charts";
 import type { Analysis, HistoryItem, JobApplication } from "../types";
-import { scoreBar, scoreColor } from "../utils";
+import { scoreColor } from "../utils";
 
 const QUICK_TOOLS = [
   {
@@ -264,10 +264,10 @@ const DashboardPage = () => {
         ) : (
           <div className="grid md:grid-cols-2 gap-5">
             <div className="glass-card p-6 flex flex-col gap-4">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between flex-wrap gap-2">
                 <p className="text-xs text-white/40 uppercase tracking-widest flex items-center gap-1.5">
                   <TrendingUp size={13} className="text-emerald-400" /> ATS
-                  Score Progression
+                  Score Pie Chart
                 </p>
                 <Link
                   to="/analyse"
@@ -279,48 +279,34 @@ const DashboardPage = () => {
 
               {scores.length === 0 ? (
                 <p className="text-sm text-white/35 py-6">
-                  Run your first resume analysis to track ATS score improvements
-                  over time.
+                  Run your first resume analysis to see your ATS score breakdown
+                  as a pie chart.
                 </p>
               ) : (
-                <div className="flex flex-col gap-5">
-                  <VerticalBarChart
-                    bars={scores.map((s, idx) => ({
-                      label: `Run ${idx + 1}`,
-                      hint: s.title,
-                      value: s.score,
-                      max: 100,
-                      color:
-                        s.score >= 80
-                          ? "linear-gradient(180deg, #10b981 0%, #34d399 100%)"
-                          : s.score >= 60
-                          ? "linear-gradient(180deg, #6366f1 0%, #818cf8 100%)"
-                          : "linear-gradient(180deg, #f59e0b 0%, #fbbf24 100%)",
-                    }))}
-                  />
-                  <div className="flex flex-col gap-2.5 pt-2 border-t border-white/6">
-                    {scores.slice(-3).map((s) => (
-                      <div key={s.id} className="flex flex-col gap-1">
-                        <div className="flex justify-between text-xs">
-                          <span className="text-white/70 truncate max-w-[220px]">
-                            {s.title}
-                          </span>
-                          <span className={`font-bold ${scoreColor(s.score)}`}>
-                            {s.score}/100
-                          </span>
-                        </div>
-                        <div className="h-1.5 bg-white/8 rounded-full overflow-hidden">
-                          <div
-                            className={`h-full bg-linear-to-r ${scoreBar(
-                              s.score
-                            )} rounded-full`}
-                            style={{ width: `${s.score}%` }}
-                          />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
+                <DonutChart
+                  centerValue={`${scores[scores.length - 1].score}%`}
+                  centerSubLabel="Latest ATS"
+                  centerColorClass={scoreColor(scores[scores.length - 1].score)}
+                  segments={[
+                    {
+                      label: "Strong (80+)",
+                      value: scores.filter((s) => s.score >= 80).length,
+                      color: "#34d399",
+                    },
+                    {
+                      label: "Moderate (60–79)",
+                      value: scores.filter(
+                        (s) => s.score >= 60 && s.score < 80
+                      ).length,
+                      color: "#f59e0b",
+                    },
+                    {
+                      label: "Low (<60)",
+                      value: scores.filter((s) => s.score < 60).length,
+                      color: "#f87171",
+                    },
+                  ]}
+                />
               )}
             </div>
 

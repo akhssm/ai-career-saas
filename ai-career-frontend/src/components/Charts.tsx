@@ -10,11 +10,13 @@ export function DonutChart({
   segments,
   centerValue,
   centerSubLabel,
+  centerColorClass = "text-white",
   size = 168,
 }: {
   segments: ChartSegment[];
   centerValue: string | number;
   centerSubLabel?: string;
+  centerColorClass?: string;
   size?: number;
 }) {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
@@ -75,7 +77,11 @@ export function DonutChart({
         </svg>
 
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-4">
-          <span className="text-xl font-black tracking-tight text-white">
+          <span
+            className={`text-xl font-black tracking-tight ${
+              active ? "text-white" : centerColorClass
+            }`}
+          >
             {active ? `${active.pct}%` : centerValue}
           </span>
           <span className="text-[10px] uppercase tracking-wider text-white/45 truncate max-w-[90px]">

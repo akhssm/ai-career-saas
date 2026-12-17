@@ -22,8 +22,7 @@ import {
   AiPageHeader,
   MasterResumeButton,
 } from "../components/AiHelpers";
-import { DonutChart, VerticalBarChart } from "../components/Charts";
-import { ScoreRing } from "../ring";
+import { DonutChart } from "../components/Charts";
 import type { Analysis, XyzBulletCoachResult } from "../types";
 import toast from "react-hot-toast";
 import {
@@ -32,7 +31,6 @@ import {
   getErrorMessage,
   prioBg,
   prioColor,
-  scoreBar,
   scoreColor,
   toBase64,
 } from "../utils";
@@ -254,53 +252,75 @@ const AnalysePage = () => {
 
         {result && !loading && (
           <div className="flex flex-col gap-4">
-            <div className="glass-card p-6 flex items-center justify-between gap-6 flex-wrap">
-              <div className="flex items-center gap-6 flex-wrap flex-1 min-w-[240px]">
-                <div className="relative flex items-center justify-center">
-                  <ScoreRing score={result.atsScore} />
-                  <div className="absolute flex flex-col items-center">
-                    <span
-                      className={`text-2xl font-black ${scoreColor(
-                        result.atsScore
-                      )}`}
-                    >
-                      {result.atsScore}
-                    </span>
-                    <span className="text-[10px] text-white/30">ATS</span>
-                  </div>
+            {/* ATS Score Pie Chart */}
+            <div className="glass-card p-6 flex flex-col gap-5">
+              <div className="flex items-center justify-between flex-wrap gap-3 pb-3 border-b border-white/8">
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <span className="text-xs text-white/45 uppercase tracking-widest font-semibold">
+                    ATS Score Breakdown (Pie Chart)
+                  </span>
+                  <span
+                    className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
+                      result.atsScore >= 80
+                        ? "bg-emerald-500/15 border-emerald-400/35 text-emerald-300"
+                        : result.atsScore >= 60
+                        ? "bg-amber-500/15 border-amber-400/35 text-amber-300"
+                        : "bg-red-500/15 border-red-400/35 text-red-300"
+                    }`}
+                  >
+                    {result.atsScore >= 80
+                      ? "Strong ATS Fit"
+                      : result.atsScore >= 60
+                      ? "Moderate — Needs Tuning"
+                      : "Low — Action Needed"}
+                  </span>
                 </div>
-                <div className="flex-1 min-w-[200px]">
-                  <p className="font-semibold mb-1">Overall Score</p>
-                  <p className="text-white/45 text-sm leading-relaxed">
-                    {result.summary}
-                  </p>
-                </div>
+
+                {lastPdfBase64 && (
+                  <button
+                    type="button"
+                    onClick={handleFixAndRebuild}
+                    className="btn-primary px-4 py-2 rounded-xl text-xs flex items-center gap-2 shrink-0"
+                  >
+                    <Wand2 size={13} /> Fix Issues &amp; Rebuild
+                    <ArrowRight size={12} />
+                  </button>
+                )}
               </div>
 
-              {lastPdfBase64 && (
-                <button
-                  type="button"
-                  onClick={handleFixAndRebuild}
-                  className="btn-primary px-4 py-2.5 rounded-xl text-xs flex items-center gap-2 shrink-0"
-                >
-                  <Wand2 size={14} /> Fix Issues & Rebuild Resume{" "}
-                  <ArrowRight size={13} />
-                </button>
-              )}
-            </div>
-
-            {/* Visual Analytics: Pie/Donut + Vertical Bar Graph */}
-            <div className="grid md:grid-cols-2 gap-4">
-              <div className="glass-card p-6 flex flex-col gap-4">
-                <p className="text-xs text-white/40 uppercase tracking-widest">
-                  {result.jdMatch
-                    ? "JD Keyword Coverage Pie"
-                    : "ATS Pillar Weight Share"}
-                </p>
+              <div className="grid md:grid-cols-2 gap-6 items-center">
+                <DonutChart
+                  centerValue={`${result.atsScore}%`}
+                  centerSubLabel="ATS Score"
+                  centerColorClass={scoreColor(result.atsScore)}
+                  segments={[
+                    {
+                      label: "Formatting",
+                      value: result.scoreBreakdown.formatting.score,
+                      color: "#6366f1",
+                    },
+                    {
+                      label: "Keywords",
+                      value: result.scoreBreakdown.keywords.score,
+                      color: "#34d399",
+                    },
+                    {
+                      label: "Structure",
+                      value: result.scoreBreakdown.structure.score,
+                      color: "#38bdf8",
+                    },
+                    {
+                      label: "Readability",
+                      value: result.scoreBreakdown.readability.score,
+                      color: "#f472b6",
+                    },
+                  ]}
+                />
                 {result.jdMatch ? (
                   <DonutChart
                     centerValue={`${result.jdMatch.score}%`}
                     centerSubLabel="JD Match"
+                    centerColorClass={scoreColor(result.jdMatch.score)}
                     segments={[
                       {
                         label: "Matched Keywords",
@@ -315,68 +335,22 @@ const AnalysePage = () => {
                     ]}
                   />
                 ) : (
-                  <DonutChart
-                    centerValue={`${result.atsScore}%`}
-                    centerSubLabel="Overall ATS"
-                    segments={[
-                      {
-                        label: "Formatting",
-                        value: result.scoreBreakdown.formatting.score,
-                        color: "#6366f1",
-                      },
-                      {
-                        label: "Keywords",
-                        value: result.scoreBreakdown.keywords.score,
-                        color: "#34d399",
-                      },
-                      {
-                        label: "Structure",
-                        value: result.scoreBreakdown.structure.score,
-                        color: "#38bdf8",
-                      },
-                      {
-                        label: "Readability",
-                        value: result.scoreBreakdown.readability.score,
-                        color: "#f472b6",
-                      },
-                    ]}
-                  />
+                  <div className="bg-white/4 border border-white/8 rounded-xl p-4">
+                    <p className="font-semibold text-white mb-1 text-sm">
+                      Overall Assessment
+                    </p>
+                    <p className="text-white/55 text-xs leading-relaxed">
+                      {result.summary}
+                    </p>
+                  </div>
                 )}
               </div>
 
-              <div className="glass-card p-6 flex flex-col gap-3">
-                <p className="text-xs text-white/40 uppercase tracking-widest">
-                  ATS Category Bar Graph
+              {result.jdMatch && (
+                <p className="text-white/55 text-xs leading-relaxed pt-1 border-t border-white/6">
+                  {result.summary}
                 </p>
-                <VerticalBarChart
-                  bars={[
-                    {
-                      label: "Format",
-                      value: result.scoreBreakdown.formatting.score,
-                      max: 100,
-                      color: "linear-gradient(180deg, #6366f1 0%, #818cf8 100%)",
-                    },
-                    {
-                      label: "Keywords",
-                      value: result.scoreBreakdown.keywords.score,
-                      max: 100,
-                      color: "linear-gradient(180deg, #10b981 0%, #34d399 100%)",
-                    },
-                    {
-                      label: "Structure",
-                      value: result.scoreBreakdown.structure.score,
-                      max: 100,
-                      color: "linear-gradient(180deg, #0ea5e9 0%, #38bdf8 100%)",
-                    },
-                    {
-                      label: "Readable",
-                      value: result.scoreBreakdown.readability.score,
-                      max: 100,
-                      color: "linear-gradient(180deg, #ec4899 0%, #f472b6 100%)",
-                    },
-                  ]}
-                />
-              </div>
+              )}
             </div>
 
             {/* Enterprise ATS Parser X-Ray Simulator */}
@@ -646,27 +620,28 @@ const AnalysePage = () => {
 
             <div className="glass-card p-6 flex flex-col gap-4">
               <p className="text-xs text-white/30 uppercase tracking-widest">
-                Score Breakdown
+                Category Feedback
               </p>
-              {Object.entries(result.scoreBreakdown).map(([key, val]) => (
-                <div className="flex flex-col gap-1.5" key={key}>
-                  <div className="flex justify-between text-sm">
-                    <span className="text-white/60 capitalize">{key}</span>
-                    <span className={`font-semibold ${scoreColor(val.score)}`}>
-                      {val.score}
-                    </span>
+              <div className="grid sm:grid-cols-2 gap-3">
+                {Object.entries(result.scoreBreakdown).map(([key, val]) => (
+                  <div
+                    key={key}
+                    className="p-4 rounded-xl bg-white/4 border border-white/8 flex flex-col gap-1.5"
+                  >
+                    <div className="flex justify-between items-center text-sm">
+                      <span className="text-white/80 font-semibold capitalize">
+                        {key}
+                      </span>
+                      <span className={`font-bold ${scoreColor(val.score)}`}>
+                        {val.score}/100
+                      </span>
+                    </div>
+                    <p className="text-xs text-white/45 leading-relaxed">
+                      {val.feedback}
+                    </p>
                   </div>
-                  <div className="h-1.5 bg-white/8 rounded-full overflow-hidden">
-                    <div
-                      className={`h-full bg-linear-to-r ${scoreBar(
-                        val.score
-                      )} rounded-full transition-all duration-700`}
-                      style={{ width: `${val.score}%` }}
-                    />
-                  </div>
-                  <p className="text-xs text-white/35">{val.feedback}</p>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
 
             <div className="glass-card p-6 flex flex-col gap-3">
