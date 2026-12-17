@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
 import Application from "../models/Application.js";
+import PreferencePair from "../models/PreferencePair.js";
 import {
   offerNegotiationPrompt,
   ResumeAnalyserPrompt,
@@ -235,6 +236,18 @@ describe("Next-gen prompts and Application schema", () => {
       resumeVariant: "V3 FinTech Tailored",
     });
     assert.equal(app.resumeVariant, "V3 FinTech Tailored");
+  });
+
+  it("validates PreferencePair DPO feedback model fields", () => {
+    const pair = new PreferencePair({
+      userId: "507f1f77bcf86cd799439011",
+      sectionLabel: "Experience Bullet",
+      beforeText: "Worked on APIs",
+      afterText: "Reduced p95 latency 40% via Redis",
+      accepted: true,
+    });
+    assert.equal(pair.accepted, true);
+    assert.equal(pair.sectionLabel, "Experience Bullet");
   });
 
   it("includes atsParserXray in ResumeAnalyserPrompt and enforces non-fabrication in XYZ prompt", () => {

@@ -1,0 +1,27 @@
+{
+  "evaluatedAt": "2026-12-17T07:44:05Z",
+  "models": {
+    "atsCalibrator": "GradientBoostingRegressor + Ridge SHAP Proxy",
+    "embeddings": "TF-IDF Bigram + TruncatedSVD (L2-Normalized)",
+    "lexicalRetriever": "BM25Okapi",
+    "bulletClassifier": "LogisticRegression (Word/Char N-grams + Structural)"
+  },
+  "metrics": {
+    "nerPrecision": 0.9655,
+    "nerRecall": 1.0,
+    "nerF1": 0.9825,
+    "bulletClassifierAccuracy": 1.0,
+    "hybridRagNdcgAt5": 1.0,
+    "keywordBaselineNdcgAt5": 1.0,
+    "hybridMrr": 1.0,
+    "hallucinationGuardrailAccuracy": 1.0,
+    "p50LatencyMs": 1.13,
+    "p95LatencyMs": 4.76
+  },
+  "datasetSizes": {
+    "nerSamples": 5,
+    "bulletEvalSamples": 9,
+    "rankingQueries": 5,
+    "groundingAudits": 3
+  }
+}

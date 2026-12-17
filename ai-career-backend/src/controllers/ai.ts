@@ -6,6 +6,13 @@ import TryCatch from "../middlewares/trycatch.js";
 import { AuthenticatedRequest } from "../middlewares/isAuth.js";
 import User from "../models/User.js";
 import History, { HistoryType } from "../models/History.js";
+import PreferencePair from "../models/PreferencePair.js";
+import {
+  callMlBenchmarks,
+  callMlScoreBullet,
+  callMlScoreResume,
+  callMlVerifyGrounding,
+} from "../utils/mlClient.js";
 import {
   buildResumePrompt,
   coverLetterPrompt,
@@ -43,13 +50,14 @@ async function runGeminiJsonRequest(params: {
   res: Response;
   parts: any[];
   consumeQuota?: boolean;
+  enrich?: (json: any) => Promise<any>;
   history?: {
     type: HistoryType;
     title: string;
     meta?: Record<string, any>;
   };
 }) {
-  const { req, res, parts, consumeQuota = true, history } = params;
+  const { req, res, parts, consumeQuota = true, enrich, history } = params;
 
   const user = await User.findById(req.user?._id);
   if (!user) {
@@ -87,6 +95,14 @@ async function runGeminiJsonRequest(params: {
     await user.save();
   }
 
+  if (enrich) {
+    try {
+      jsonResponse = await enrich(jsonResponse);
+    } catch {
+      // Keep LLM output intact if optional enrichment fails
+    }
+  }
+
   if (history) {
     try {
       await History.create({
@@ -117,6 +133,8 @@ export const analyseResume = TryCatch(
       ? "ATS + JD Match Analysis"
       : "Resume ATS Analysis";
 
+    const mlPromise = callMlScoreResume(pdfBase64, jobDescription);
+
     await runGeminiJsonRequest({
       req,
       res,
@@ -124,6 +142,10 @@ export const analyseResume = TryCatch(
         { text: ResumeAnalyserPrompt(jobDescription) },
         pdfInlinePart(pdfBase64),
       ],
+      enrich: async (json) => {
+        const mlInsights = await mlPromise;
+        return mlInsights ? { ...json, mlInsights } : json;
+      },
       history: {
         type: "analyse",
         title,
@@ -459,6 +481,22 @@ export const coachXyzBullet = TryCatch(
       req,
       res,
       consumeQuota: false,
+      enrich: async (json) => {
+        const rewrite = String(json?.xyzBullet || "");
+        const [groundingAudit, mlBulletScore] = await Promise.all([
+          callMlVerifyGrounding(rewrite, [
+            String(originalBullet),
+            String(metricOutcome),
+            String(engineeringAction),
+          ]),
+          rewrite ? callMlScoreBullet(rewrite) : Promise.resolve(null),
+        ]);
+        return {
+          ...json,
+          ...(groundingAudit ? { groundingAudit } : {}),
+          ...(mlBulletScore ? { mlBulletScore } : {}),
+        };
+      },
       parts: [
         {
           text: xyzBulletPrompt({
@@ -528,6 +566,86 @@ export const generateOfferNegotiation = TryCatch(
           }),
         },
       ],
+    });
+  }
+);
+
+export const scoreBulletMl = TryCatch(
+  async (req: AuthenticatedRequest, res) => {
+    const bullet = String(req.body?.bullet || "").trim();
+    if (!bullet || bullet.length < 3) {
+      return res.status(400).json({ message: "Bullet text is required" });
+    }
+    const result = await callMlScoreBullet(bullet);
+    if (!result) {
+      return res.status(503).json({
+        message: "ML scoring service unavailable",
+      });
+    }
+    return res.json(result);
+  }
+);
+
+export const logPreferenceFeedback = TryCatch(
+  async (req: AuthenticatedRequest, res) => {
+    const userId = req.user?._id;
+    if (!userId) {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+    const { pairs = [], jobDescriptionSnippet = "" } = req.body as {
+      pairs?: Array<{
+        sectionLabel: string;
+        beforeText: string;
+        afterText: string;
+        accepted: boolean;
+      }>;
+      jobDescriptionSnippet?: string;
+    };
+
+    if (!Array.isArray(pairs) || pairs.length === 0) {
+      return res.status(400).json({ message: "Preference pairs are required" });
+    }
+
+    const docs = pairs
+      .slice(0, 12)
+      .filter((p) => p.beforeText && p.afterText)
+      .map((p) => ({
+        userId,
+        sectionLabel: String(p.sectionLabel || "Resume"),
+        beforeText: String(p.beforeText),
+        afterText: String(p.afterText),
+        accepted: Boolean(p.accepted),
+        jobDescriptionSnippet: String(jobDescriptionSnippet || "").slice(0, 400),
+      }));
+
+    if (docs.length > 0) {
+      await PreferencePair.insertMany(docs);
+    }
+
+    return res.status(201).json({ logged: docs.length });
+  }
+);
+
+export const getMlBenchmarks = TryCatch(
+  async (req: AuthenticatedRequest, res) => {
+    const userId = req.user?._id;
+    const [mlReport, totalPairs, acceptedPairs] = await Promise.all([
+      callMlBenchmarks(),
+      PreferencePair.countDocuments(userId ? { userId } : {}),
+      PreferencePair.countDocuments(
+        userId ? { userId, accepted: true } : { accepted: true }
+      ),
+    ]);
+
+    return res.json({
+      mlServiceOnline: Boolean(mlReport),
+      benchmark: mlReport,
+      dpoTelemetry: {
+        loggedPairs: totalPairs,
+        acceptedPairs,
+        acceptanceRate:
+          totalPairs > 0 ? Math.round((acceptedPairs / totalPairs) * 100) : 0,
+      },
     });
   }
 );

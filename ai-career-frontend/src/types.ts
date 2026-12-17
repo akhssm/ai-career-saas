@@ -159,6 +159,42 @@ export interface AtsParserXray {
   bulletAudit?: AtsBulletAudit[];
 }
 
+export interface MlFeatureContribution {
+  feature: string;
+  label: string;
+  rawValue: number;
+  contributionPts: number;
+  impact: "positive" | "negative";
+}
+
+export interface MlInsights {
+  mlAtsScore: number;
+  semanticSimilarity: number;
+  bm25Score: number;
+  hybridRetrievalScore: number;
+  modelName: string;
+  latencyMs: number;
+  featureContributions: MlFeatureContribution[];
+  nlpEntities: {
+    skillsFound: string[];
+    matchedJdSkills: string[];
+    missingJdSkills: string[];
+    detectedSections: string[];
+    metricsDetected: string[];
+    wordCount: number;
+    bulletsAnalyzed: number;
+    weakPhraseCount: number;
+  };
+  topMatchedRoles: {
+    title: string;
+    domain: string;
+    hybridScore: number;
+    semanticSimilarity: number;
+    bm25Score: number;
+  }[];
+  extractedTextPreview?: string;
+}
+
 export interface Analysis {
   atsScore: number;
   scoreBreakdown: {
@@ -172,6 +208,7 @@ export interface Analysis {
   summary: string;
   jdMatch?: JDMatch;
   atsParserXray?: AtsParserXray;
+  mlInsights?: MlInsights;
 }
 
 export interface XyzBulletCoachResult {
@@ -179,6 +216,16 @@ export interface XyzBulletCoachResult {
   impactScore: number;
   breakdown: { x: string; y: string; z: string };
   whyStronger: string;
+  groundingAudit?: {
+    is_grounded: boolean;
+    output_numbers: string[];
+    ungrounded_numbers: string[];
+    grounded_ratio: number;
+  };
+  mlBulletScore?: {
+    impactScore: number;
+    tier: string;
+  };
 }
 
 export interface TailorDiffItem {

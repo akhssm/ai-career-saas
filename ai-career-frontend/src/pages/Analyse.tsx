@@ -49,8 +49,34 @@ const AnalysePage = () => {
   const [xyzAction, setXyzAction] = useState("");
   const [xyzLoading, setXyzLoading] = useState(false);
   const [xyzOut, setXyzOut] = useState<XyzBulletCoachResult | null>(null);
+  const [mlEvalReport, setMlEvalReport] = useState<{
+    mlServiceOnline: boolean;
+    benchmark?: {
+      metrics?: Record<string, number>;
+    } | null;
+    dpoTelemetry?: {
+      loggedPairs: number;
+      acceptedPairs: number;
+      acceptanceRate: number;
+    };
+  } | null>(null);
+  const [loadingEval, setLoadingEval] = useState(false);
 
   const fileRef = useRef<HTMLInputElement>(null);
+
+  async function loadMlBenchmarks() {
+    setLoadingEval(true);
+    try {
+      const { data } = await axios.get(`${server}/api/ai/ml-benchmarks`, {
+        headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+      });
+      setMlEvalReport(data);
+    } catch {
+      toast.error("Could not fetch ML benchmark report");
+    } finally {
+      setLoadingEval(false);
+    }
+  }
 
   async function runBulletCoach() {
     if (!activeBullet || !xyzMetric.trim() || !xyzAction.trim()) {
@@ -352,6 +378,185 @@ const AnalysePage = () => {
                 </p>
               )}
             </div>
+
+            {result.mlInsights && (
+              <div className="glass-card p-6 flex flex-col gap-4 border-emerald-500/25">
+                <div className="flex items-start justify-between flex-wrap gap-3">
+                  <div>
+                    <p className="text-xs text-emerald-300 uppercase tracking-widest font-semibold">
+                      Hybrid ML Engine &amp; NLP Explainability
+                    </p>
+                    <p className="text-xs text-white/45 mt-0.5">
+                      {result.mlInsights.modelName} &bull; Inference{" "}
+                      {result.mlInsights.latencyMs}ms
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={loadMlBenchmarks}
+                    disabled={loadingEval}
+                    className="feature-pill gap-1.5 cursor-pointer hover:border-emerald-400/50 hover:text-white"
+                  >
+                    <Sparkles size={11} className="text-emerald-400" />
+                    {loadingEval
+                      ? "Running Evals..."
+                      : mlEvalReport
+                      ? "Refresh Eval Metrics"
+                      : "View Offline ML Benchmarks"}
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                  <div className="bg-white/4 border border-white/8 rounded-xl p-3">
+                    <span className="text-white/40 uppercase text-[10px] block">
+                      ML Calibrated Score
+                    </span>
+                    <span
+                      className={`text-lg font-black ${scoreColor(
+                        result.mlInsights.mlAtsScore
+                      )}`}
+                    >
+                      {result.mlInsights.mlAtsScore}/100
+                    </span>
+                  </div>
+                  <div className="bg-white/4 border border-white/8 rounded-xl p-3">
+                    <span className="text-white/40 uppercase text-[10px] block">
+                      LSA Cosine Similarity
+                    </span>
+                    <span className="text-lg font-black text-indigo-300">
+                      {result.mlInsights.semanticSimilarity.toFixed(2)}
+                    </span>
+                  </div>
+                  <div className="bg-white/4 border border-white/8 rounded-xl p-3">
+                    <span className="text-white/40 uppercase text-[10px] block">
+                      BM25 Relevance
+                    </span>
+                    <span className="text-lg font-black text-sky-300">
+                      {result.mlInsights.bm25Score.toFixed(2)}
+                    </span>
+                  </div>
+                  <div className="bg-white/4 border border-white/8 rounded-xl p-3">
+                    <span className="text-white/40 uppercase text-[10px] block">
+                      NER Skills Detected
+                    </span>
+                    <span className="text-lg font-black text-emerald-300">
+                      {result.mlInsights.nlpEntities.skillsFound.length}
+                    </span>
+                  </div>
+                </div>
+
+                <div>
+                  <p className="text-xs text-white/40 uppercase tracking-wider mb-2">
+                    SHAP-Style Feature Attributions
+                  </p>
+                  <div className="grid sm:grid-cols-2 gap-2 text-xs">
+                    {result.mlInsights.featureContributions
+                      .slice(0, 6)
+                      .map((fc) => (
+                        <div
+                          key={fc.feature}
+                          className="flex items-center justify-between gap-2 bg-white/4 border border-white/8 rounded-xl px-3 py-2"
+                        >
+                          <span className="text-white/75 truncate">
+                            {fc.label}
+                          </span>
+                          <span
+                            className={`font-bold shrink-0 ${
+                              fc.contributionPts >= 0
+                                ? "text-emerald-300"
+                                : "text-amber-300"
+                            }`}
+                          >
+                            {fc.contributionPts >= 0
+                              ? `+${fc.contributionPts}`
+                              : fc.contributionPts}{" "}
+                            pts
+                          </span>
+                        </div>
+                      ))}
+                  </div>
+                </div>
+
+                {result.mlInsights.topMatchedRoles?.length > 0 && (
+                  <div className="flex flex-wrap gap-2 items-center pt-1">
+                    <span className="text-xs text-white/40">
+                      Hybrid RAG Top Roles:
+                    </span>
+                    {result.mlInsights.topMatchedRoles.map((r) => (
+                      <span
+                        key={r.title}
+                        className="feature-pill border-indigo-500/30 text-indigo-200"
+                      >
+                        {r.title} ({r.hybridScore}%)
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {mlEvalReport?.benchmark?.metrics && (
+                  <div className="rounded-xl bg-black/25 border border-white/10 p-4 space-y-2 text-xs">
+                    <div className="flex items-center justify-between flex-wrap gap-2">
+                      <span className="font-bold text-emerald-300">
+                        Automated ML Evaluation Suite (Offline Test Set)
+                      </span>
+                      {mlEvalReport.dpoTelemetry && (
+                        <span className="text-white/55">
+                          DPO Diff Pairs Logged:{" "}
+                          <strong className="text-white">
+                            {mlEvalReport.dpoTelemetry.loggedPairs}
+                          </strong>{" "}
+                          ({mlEvalReport.dpoTelemetry.acceptanceRate}% accepted)
+                        </span>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+                      <div>
+                        <span className="text-white/40 block">NER F1-Score</span>
+                        <span className="font-bold text-white">
+                          {(
+                            (mlEvalReport.benchmark.metrics.nerF1 || 0) * 100
+                          ).toFixed(1)}
+                          %
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-white/40 block">
+                          Hybrid NDCG@5
+                        </span>
+                        <span className="font-bold text-emerald-300">
+                          {mlEvalReport.benchmark.metrics.hybridRagNdcgAt5?.toFixed(
+                            2
+                          )}{" "}
+                          (vs{" "}
+                          {mlEvalReport.benchmark.metrics.keywordBaselineNdcgAt5?.toFixed(
+                            2
+                          )}
+                          )
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-white/40 block">
+                          Grounding Guardrail
+                        </span>
+                        <span className="font-bold text-emerald-300">
+                          {(
+                            (mlEvalReport.benchmark.metrics
+                              .hallucinationGuardrailAccuracy || 0) * 100
+                          ).toFixed(0)}
+                          %
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-white/40 block">p95 Latency</span>
+                        <span className="font-bold text-indigo-300">
+                          {mlEvalReport.benchmark.metrics.p95LatencyMs}ms
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Enterprise ATS Parser X-Ray Simulator */}
             <div className="glass-card p-6 flex flex-col gap-4 border-indigo-500/20">

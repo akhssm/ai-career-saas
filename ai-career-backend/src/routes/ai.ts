@@ -11,8 +11,11 @@ import {
   generateInterview,
   generateOfferNegotiation,
   generateSkillRoadmap,
+  getMlBenchmarks,
   jobMatcher,
+  logPreferenceFeedback,
   optimizeLinkedin,
+  scoreBulletMl,
   tailorResumeDiff,
 } from "../controllers/ai.js";
 
@@ -37,6 +40,9 @@ router.post("/skill-roadmap", isAuth, generateSkillRoadmap);
 router.post("/xyz-bullet", isAuth, coachXyzBullet);
 router.post("/tailor-diff", isAuth, tailorResumeDiff);
 router.post("/offer-negotiation", isAuth, generateOfferNegotiation);
+router.post("/score-bullet", isAuth, scoreBulletMl);
+router.post("/preference-feedback", isAuth, logPreferenceFeedback);
+router.get("/ml-benchmarks", isAuth, getMlBenchmarks);
 router.get("/live-jobs", isAuth, fetchLiveJobs);
 
 export default router;

@@ -384,6 +384,27 @@ const BuildResumePage = () => {
 
     setResult(next);
     toast.success(`Applied ${appliedCount} accepted tailoring diff(s)!`);
+
+    // Log DPO accept/reject preference pairs silently for closed-loop ML evals
+    const pairs = tailorResult.diffs.map((d) => ({
+      sectionLabel: d.sectionLabel,
+      beforeText: d.before,
+      afterText: d.after,
+      accepted: Boolean(acceptedDiffIds[d.id]),
+    }));
+    if (pairs.length > 0) {
+      axios
+        .post(
+          `${server}/api/ai/preference-feedback`,
+          { pairs, jobDescriptionSnippet: tailorJd.slice(0, 350) },
+          {
+            headers: {
+              Authorization: `Bearer ${localStorage.getItem("token")}`,
+            },
+          }
+        )
+        .catch(() => {});
+    }
   }
 
   function computeFillPercent(data: ResumeData, dens: 1 | 2 | 3): number {
@@ -1437,9 +1458,32 @@ const BuildResumePage = () => {
                         {coachResult && (
                           <div className="rounded-xl bg-white/5 border border-emerald-500/30 p-3 flex flex-col gap-2">
                             <div className="flex items-center justify-between text-xs">
-                              <span className="font-bold text-emerald-300">
-                                Impact Score: {coachResult.impactScore}/100
-                              </span>
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="font-bold text-emerald-300">
+                                  Impact Score:{" "}
+                                  {coachResult.mlBulletScore?.impactScore ??
+                                    coachResult.impactScore}
+                                  /100
+                                </span>
+                                {coachResult.mlBulletScore?.tier && (
+                                  <span className="px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-200 text-[10px] font-semibold">
+                                    ML Classifier: {coachResult.mlBulletScore.tier}
+                                  </span>
+                                )}
+                                {coachResult.groundingAudit && (
+                                  <span
+                                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                                      coachResult.groundingAudit.is_grounded
+                                        ? "bg-emerald-500/20 text-emerald-200"
+                                        : "bg-red-500/20 text-red-200"
+                                    }`}
+                                  >
+                                    {coachResult.groundingAudit.is_grounded
+                                      ? "Metrics Verified Grounded"
+                                      : "Ungrounded Number Detected"}
+                                  </span>
+                                )}
+                              </div>
                               <button
                                 type="button"
                                 onClick={applyXyzToBullet}
