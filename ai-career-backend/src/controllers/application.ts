@@ -48,6 +48,7 @@ export const createApplication = TryCatch(
       jobUrl = "",
       status = "saved",
       notes = "",
+      followUpDate = null,
     } = req.body;
 
     if (!String(role).trim() || !String(company).trim()) {
@@ -69,6 +70,7 @@ export const createApplication = TryCatch(
       jobUrl: String(jobUrl || "").trim(),
       status: normalizedStatus,
       notes: String(notes || "").trim(),
+      followUpDate: followUpDate ? new Date(followUpDate) : null,
       appliedAt: new Date(),
     });
 
@@ -91,7 +93,16 @@ export const updateApplication = TryCatch(
     }
 
     const updates: Record<string, unknown> = {};
-    const { role, company, location, salary, jobUrl, status, notes } = req.body;
+    const {
+      role,
+      company,
+      location,
+      salary,
+      jobUrl,
+      status,
+      notes,
+      followUpDate,
+    } = req.body;
 
     if (typeof role === "string" && role.trim()) updates.role = role.trim();
     if (typeof company === "string" && company.trim())
@@ -100,6 +111,11 @@ export const updateApplication = TryCatch(
     if (typeof salary === "string") updates.salary = salary.trim();
     if (typeof jobUrl === "string") updates.jobUrl = jobUrl.trim();
     if (typeof notes === "string") updates.notes = notes.trim();
+    if (followUpDate === null || followUpDate === "") {
+      updates.followUpDate = null;
+    } else if (typeof followUpDate === "string") {
+      updates.followUpDate = new Date(followUpDate);
+    }
     if (typeof status === "string" && VALID_STATUSES.has(status as ApplicationStatus)) {
       updates.status = status;
     }

@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import {
   ArrowRight,
   BarChart3,
+  BookOpen,
   Briefcase,
   Crown,
   FileEdit,
@@ -13,6 +14,7 @@ import {
   MessageSquare,
   ScanText,
   TrendingUp,
+  UserCheck,
 } from "lucide-react";
 import { useAppData } from "../context/AppContext";
 import { server } from "../main";
@@ -56,9 +58,23 @@ const QUICK_TOOLS = [
     color: "text-amber-400",
   },
   {
+    to: "/linkedin",
+    title: "LinkedIn & Outreach",
+    desc: "Headlines, About & cold DMs",
+    Icon: UserCheck,
+    color: "text-sky-300",
+  },
+  {
+    to: "/roadmap",
+    title: "Skill Roadmap",
+    desc: "7-day crash plan + mini project",
+    Icon: BookOpen,
+    color: "text-emerald-300",
+  },
+  {
     to: "/tracker",
     title: "Job Tracker",
-    desc: "Saved, Applied & Interviews",
+    desc: "List & Kanban pipeline",
     Icon: BarChart3,
     color: "text-violet-400",
   },

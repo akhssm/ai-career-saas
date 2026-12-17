@@ -469,6 +469,77 @@ export async function downloadCoverLetterPDF(data: CoverLetterData) {
   );
 }
 
+/** Generate a realistic sample Software Engineer resume PDF as a Base64 data URI. */
+export async function createSampleResumePDFBase64(): Promise<string> {
+  const { default: jsPDF } = await import("jspdf");
+  const doc = new jsPDF({ unit: "mm", format: "a4" });
+  let y = 20;
+  doc.setFontSize(18).setFont("helvetica", "bold").text("Aarav Sharma", 15, y);
+  y += 7;
+  doc
+    .setFontSize(9.5)
+    .setFont("helvetica", "normal")
+    .text(
+      "aarav.sharma@example.com  •  +91 98765 43210  •  Bengaluru, India  •  linkedin.com/in/aaravsharma",
+      15,
+      y
+    );
+  y += 10;
+  doc.setFontSize(11).setFont("helvetica", "bold").text("SUMMARY", 15, y);
+  y += 5;
+  doc
+    .setFontSize(9.5)
+    .setFont("helvetica", "normal")
+    .text(
+      doc.splitTextToSize(
+        "Full-Stack Software Engineer with 3+ years of experience building React, TypeScript, and Node.js web applications. Passionate about clean APIs, scalable cloud backends, and performance.",
+        180
+      ),
+      15,
+      y
+    );
+  y += 16;
+  doc.setFontSize(11).setFont("helvetica", "bold").text("EXPERIENCE", 15, y);
+  y += 6;
+  doc
+    .setFontSize(10)
+    .setFont("helvetica", "bold")
+    .text("Software Engineer · FinStack Labs (2023 – Present)", 15, y);
+  y += 5;
+  doc
+    .setFontSize(9.5)
+    .setFont("helvetica", "normal")
+    .text(
+      [
+        "• Built customer dashboard modules in React, TypeScript, and Tailwind CSS.",
+        "• Developed REST APIs with Express, MongoDB, and JWT authentication.",
+        "• Reduced API latency by 32% through query indexing and response caching.",
+      ],
+      18,
+      y
+    );
+  y += 20;
+  doc.setFontSize(11).setFont("helvetica", "bold").text("SKILLS", 15, y);
+  y += 5;
+  doc
+    .setFontSize(9.5)
+    .setFont("helvetica", "normal")
+    .text(
+      "TypeScript, React, Next.js, Node.js, Express, MongoDB, PostgreSQL, Git, REST APIs",
+      15,
+      y
+    );
+  y += 10;
+  doc.setFontSize(11).setFont("helvetica", "bold").text("EDUCATION", 15, y);
+  y += 5;
+  doc
+    .setFontSize(9.5)
+    .setFont("helvetica", "normal")
+    .text("B.Tech in Computer Science · NIT Karnataka (2022)", 15, y);
+
+  return doc.output("datauristring");
+}
+
 export const scoreColor = (s: number) =>
   s >= 80 ? "text-emerald-400" : s >= 60 ? "text-amber-400" : "text-red-400";
 export const scoreBar = (s: number) =>

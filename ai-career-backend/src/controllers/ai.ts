@@ -12,7 +12,9 @@ import {
   evaluateInterviewAnswerPrompt,
   generateInterviewPrompt,
   JobMatcherPrompt,
+  linkedinOptimizerPrompt,
   ResumeAnalyserPrompt,
+  skillRoadmapPrompt,
 } from "../config/prompt.js";
 
 dotenv.config();
@@ -202,7 +204,7 @@ export const generateInterview = TryCatch(
 );
 
 export const buildResume = TryCatch(async (req: AuthenticatedRequest, res) => {
-  const { mode, formData, pdfBase64 } = req.body;
+  const { mode, formData, pdfBase64, feedbackNotes } = req.body;
 
   if (!mode) return res.status(400).json({ message: "Mode is required" });
   if (mode === "manual" && !formData) {
@@ -212,15 +214,18 @@ export const buildResume = TryCatch(async (req: AuthenticatedRequest, res) => {
     return res.status(400).json({ message: "PDF is required" });
   }
 
-  const parts: any[] = [{ text: buildResumePrompt(mode, formData) }];
+  const parts: any[] = [
+    { text: buildResumePrompt(mode, formData, feedbackNotes) },
+  ];
   if (mode === "improve") {
     parts.push(pdfInlinePart(pdfBase64));
   }
 
-  const title =
-    mode === "manual" && formData?.name
-      ? `Resume · ${formData.name}`
-      : "Improved Resume";
+  const title = feedbackNotes?.trim()
+    ? "ATS-Fixed Resume"
+    : mode === "manual" && formData?.name
+    ? `Resume · ${formData.name}`
+    : "Improved Resume";
 
   await runGeminiJsonRequest({
     req,
@@ -229,7 +234,7 @@ export const buildResume = TryCatch(async (req: AuthenticatedRequest, res) => {
     history: {
       type: "resume-build",
       title,
-      meta: { mode },
+      meta: { mode, fromAnalysis: Boolean(feedbackNotes?.trim()) },
     },
   });
 });
@@ -313,6 +318,84 @@ export const evaluateInterviewAnswer = TryCatch(
           }),
         },
       ],
+    });
+  }
+);
+
+export const optimizeLinkedin = TryCatch(
+  async (req: AuthenticatedRequest, res) => {
+    const {
+      mode = "manual",
+      targetRole = "",
+      headline = "",
+      about = "",
+      company = "",
+      pdfBase64,
+    } = req.body;
+
+    if (!String(targetRole).trim()) {
+      return res.status(400).json({ message: "Target role is required" });
+    }
+    if (mode === "manual" && !String(headline).trim() && !String(about).trim()) {
+      return res.status(400).json({
+        message: "Provide your current headline or About section",
+      });
+    }
+    if (mode === "resume" && !pdfBase64) {
+      return res.status(400).json({ message: "PDF is required" });
+    }
+
+    const parts: any[] = [
+      {
+        text: linkedinOptimizerPrompt({
+          mode,
+          targetRole: String(targetRole).trim(),
+          headline,
+          about,
+          company,
+        }),
+      },
+    ];
+    if (mode === "resume") {
+      parts.push(pdfInlinePart(pdfBase64));
+    }
+
+    await runGeminiJsonRequest({
+      req,
+      res,
+      parts,
+      history: {
+        type: "linkedin",
+        title: `LinkedIn & Outreach · ${String(targetRole).trim()}`,
+        meta: { mode, targetRole: String(targetRole).trim() },
+      },
+    });
+  }
+);
+
+export const generateSkillRoadmap = TryCatch(
+  async (req: AuthenticatedRequest, res) => {
+    const { skill = "", targetRole = "" } = req.body;
+    if (!String(skill).trim()) {
+      return res.status(400).json({ message: "Skill is required" });
+    }
+
+    await runGeminiJsonRequest({
+      req,
+      res,
+      parts: [
+        {
+          text: skillRoadmapPrompt(
+            String(skill).trim(),
+            String(targetRole || "").trim()
+          ),
+        },
+      ],
+      history: {
+        type: "roadmap",
+        title: `7-Day Roadmap · ${String(skill).trim()}`,
+        meta: { skill: String(skill).trim(), targetRole },
+      },
     });
   }
 );

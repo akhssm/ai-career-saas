@@ -6,6 +6,8 @@ export interface IUser extends Document {
   image: string;
   password?: string;
   authProvider: "google" | "local" | "both";
+  resetPasswordToken?: string | null;
+  resetPasswordExpires?: Date | null;
   targetRole?: string;
   defaultResumeName?: string;
   defaultResumeBase64?: string;
@@ -42,6 +44,16 @@ const schema: Schema<IUser> = new Schema(
       type: String,
       enum: ["google", "local", "both"],
       default: "google",
+    },
+    resetPasswordToken: {
+      type: String,
+      select: false,
+      default: null,
+    },
+    resetPasswordExpires: {
+      type: Date,
+      select: false,
+      default: null,
     },
     targetRole: {
       type: String,

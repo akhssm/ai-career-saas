@@ -41,3 +41,17 @@ export function validateCredentials(params: {
   }
   return null;
 }
+
+/** Generate a raw reset token and its SHA-256 hash for safe DB storage. */
+export function createResetToken(): { rawToken: string; tokenHash: string } {
+  const rawToken = crypto.randomBytes(32).toString("hex");
+  return {
+    rawToken,
+    tokenHash: hashResetToken(rawToken),
+  };
+}
+
+/** Hash an incoming reset token with SHA-256. */
+export function hashResetToken(rawToken: string): string {
+  return crypto.createHash("sha256").update(rawToken).digest("hex");
+}

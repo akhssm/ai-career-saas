@@ -9,6 +9,8 @@ const VALID_TYPES = new Set<HistoryType>([
   "interview",
   "resume-build",
   "cover-letter",
+  "linkedin",
+  "roadmap",
 ]);
 
 export const listHistory = TryCatch(async (req: AuthenticatedRequest, res) => {

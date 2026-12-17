@@ -83,13 +83,22 @@ Respond ONLY in valid JSON with this exact structure:
 }
 `;
 
-export const buildResumePrompt = (mode: string, formData?: any) => `
+export const buildResumePrompt = (
+  mode: string,
+  formData?: any,
+  feedbackNotes?: string
+) => `
 You are an expert resume writer and ATS optimization specialist.
 ${
   mode === "manual"
     ? `Build a professional, ATS-optimized resume using this information:
 ${JSON.stringify(formData, null, 2)}`
     : "Extract all information from the attached resume and rewrite it to be highly ATS-optimized, professional, and impactful."
+}
+${
+  feedbackNotes?.trim()
+    ? `\nSpecifically address these ATS/JD optimization goals while staying truthful to the candidate's real background:\n${feedbackNotes.trim()}`
+    : ""
 }
  
 Return ONLY valid JSON with this exact structure:
@@ -258,4 +267,80 @@ Provide constructive, actionable feedback. Respond ONLY in valid JSON with this 
   "improvements": ["Specific concrete way to improve the answer"],
   "sampleAnswer": "A concise, strong model answer (3-5 sentences) the candidate can learn from"
 }
+`;
+
+export const linkedinOptimizerPrompt = (params: {
+  mode: "resume" | "manual";
+  targetRole: string;
+  headline?: string;
+  about?: string;
+  company?: string;
+}) => `
+You are a LinkedIn personal branding expert and executive tech recruiter.
+${
+  params.mode === "resume"
+    ? "Analyze the attached resume to understand the candidate's background, skills, and achievements."
+    : `Candidate current LinkedIn Headline: ${params.headline || "(none)"}\nCurrent About section:\n${params.about || "(none)"}`
+}
+
+Target Role: ${params.targetRole}
+${params.company?.trim() ? `Target Company for Outreach: ${params.company.trim()}` : ""}
+
+Respond ONLY in valid JSON with this exact structure:
+{
+  "headlines": [
+    "SEO-optimized LinkedIn headline option 1 (under 220 chars)",
+    "SEO-optimized LinkedIn headline option 2",
+    "SEO-optimized LinkedIn headline option 3"
+  ],
+  "about": "Compelling 2-3 paragraph first-person LinkedIn About section with measurable impact and recruiter keywords",
+  "keywords": ["keyword1", "keyword2", "keyword3", "keyword4", "keyword5"],
+  "experienceTips": [
+    "Actionable tip 1 to improve LinkedIn profile visibility",
+    "Actionable tip 2",
+    "Actionable tip 3"
+  ],
+  "outreachMessages": {
+    "referralDM": "Short polite LinkedIn message (<300 chars) asking for a referral",
+    "recruiterColdEmail": "Concise cold outreach email/message to a hiring manager or recruiter",
+    "thankYouNote": "Post-interview thank-you follow-up message"
+  }
+}
+`;
+
+export const skillRoadmapPrompt = (skill: string, targetRole?: string) => `
+You are a senior engineering mentor and career coach.
+Create a focused, practical 7-day crash preparation roadmap for learning "${skill}"${
+  targetRole?.trim() ? ` for a ${targetRole.trim()} role` : ""
+}.
+
+Respond ONLY in valid JSON with this exact structure:
+{
+  "skill": "${skill}",
+  "targetRole": "${targetRole?.trim() || "Software / Tech Role"}",
+  "estimatedHoursPerDay": "1.5 - 2 hours",
+  "overview": "2-sentence overview of why this skill matters and what the candidate will achieve in 7 days",
+  "days": [
+    {
+      "day": 1,
+      "topic": "Day 1 topic title",
+      "tasks": ["Concrete learning task 1", "Concrete task 2"],
+      "practiceTask": "Small hands-on exercise for Day 1"
+    }
+  ],
+  "miniProject": {
+    "title": "Portfolio Mini-Project Name",
+    "description": "2-sentence description of a buildable mini-project demonstrating ${skill}",
+    "bulletForResume": "Strong ATS resume bullet point the candidate can add after building this project"
+  },
+  "interviewQuestions": [
+    "Common interview question 1 about ${skill}",
+    "Common interview question 2 about ${skill}",
+    "Common interview question 3 about ${skill}"
+  ]
+}
+
+Rules:
+- Include exactly 7 day entries (day 1 through day 7)
+- Keep tasks practical and interview-focused
 `;

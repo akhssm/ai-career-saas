@@ -1,9 +1,11 @@
 import express from "express";
 import {
+  forgotPassword,
   loginUser,
   loginWithEmail,
   myProfile,
   registerUser,
+  resetPassword,
   updatePassword,
   updateProfile,
 } from "../controllers/user.js";
@@ -21,6 +23,8 @@ const authRateLimit = createRateLimiter({
 router.post("/register", authRateLimit, registerUser);
 router.post("/login-email", authRateLimit, loginWithEmail);
 router.post("/login", authRateLimit, loginUser);
+router.post("/forgot-password", authRateLimit, forgotPassword);
+router.post("/reset-password", authRateLimit, resetPassword);
 router.get("/me", isAuth, myProfile);
 router.put("/profile", isAuth, updateProfile);
 router.put("/password", isAuth, updatePassword);

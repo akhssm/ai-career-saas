@@ -16,6 +16,7 @@ export interface IApplication extends Document {
   jobUrl: string;
   status: ApplicationStatus;
   notes: string;
+  followUpDate?: Date | null;
   appliedAt?: Date;
   createdAt: Date;
   updatedAt: Date;
@@ -63,6 +64,10 @@ const schema = new Schema<IApplication>(
       type: String,
       default: "",
       trim: true,
+    },
+    followUpDate: {
+      type: Date,
+      default: null,
     },
     appliedAt: {
       type: Date,

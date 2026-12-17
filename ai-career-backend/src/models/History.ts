@@ -5,7 +5,9 @@ export type HistoryType =
   | "job-matcher"
   | "interview"
   | "resume-build"
-  | "cover-letter";
+  | "cover-letter"
+  | "linkedin"
+  | "roadmap";
 
 export interface IHistory extends Document {
   userId: mongoose.Types.ObjectId;
@@ -33,6 +35,8 @@ const schema = new Schema<IHistory>(
         "interview",
         "resume-build",
         "cover-letter",
+        "linkedin",
+        "roadmap",
       ],
       required: true,
       index: true,

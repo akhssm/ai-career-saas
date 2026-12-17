@@ -1,4 +1,6 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
+import toast from "react-hot-toast";
 import { useAppData } from "../context/AppContext";
 import type {
   Education,
@@ -12,11 +14,15 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  Copy,
   Download,
+  ExternalLink,
   FileText,
   Loader2,
   Pencil,
   Plus,
+  Share2,
+  Sparkles,
   Trash,
   Upload,
 } from "lucide-react";
@@ -106,17 +112,45 @@ function Section({
   );
 }
 
+interface FixContextState {
+  fixContext?: {
+    pdfBase64: string;
+    feedbackNotes: string;
+    atsScore?: number;
+  };
+}
+
 const BuildResumePage = () => {
   const { user } = useAppData();
-  const [mode, setMode] = useState<"manual" | "improve">("manual");
+  const location = useLocation();
+  const fixState = (location.state as FixContextState | null)?.fixContext;
+
+  const [mode, setMode] = useState<"manual" | "improve">(
+    fixState ? "improve" : "manual"
+  );
   const [file, setFile] = useState<File | null>(null);
-  const [savedPdfBase64, setSavedPdfBase64] = useState("");
+  const [savedPdfBase64, setSavedPdfBase64] = useState(
+    fixState?.pdfBase64 || ""
+  );
+  const [feedbackNotes, setFeedbackNotes] = useState(
+    fixState?.feedbackNotes || ""
+  );
   const [result, setResult] = useState<ResumeData | null>(null);
   const [template, setTemplate] = useState<ResumeTemplate>("classic");
   const [editing, setEditing] = useState(false);
+  const [shareUrl, setShareUrl] = useState("");
+  const [sharing, setSharing] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (fixState?.pdfBase64) {
+      setMode("improve");
+      setSavedPdfBase64(fixState.pdfBase64);
+      setFeedbackNotes(fixState.feedbackNotes || "");
+    }
+  }, [fixState?.pdfBase64, fixState?.feedbackNotes]);
 
   const [basics, setBasics] = useState({
     name: "",
@@ -163,9 +197,34 @@ const BuildResumePage = () => {
     setSavedPdfBase64("");
   }
 
+  async function handleShare() {
+    if (!result) return;
+    setSharing(true);
+    try {
+      const { data } = await axios.post(
+        `${server}/api/share`,
+        { resumeData: result, template },
+        {
+          headers: {
+            Authorization: `Bearer ${localStorage.getItem("token")}`,
+          },
+        }
+      );
+      const url = `${window.location.origin}/r/${data.shareId}`;
+      setShareUrl(url);
+      navigator.clipboard?.writeText(url).catch(() => {});
+      toast.success("Public resume link copied!");
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, "Could not create share link"));
+    } finally {
+      setSharing(false);
+    }
+  }
+
   async function handleSubmit() {
     setError("");
     setResult(null);
+    setShareUrl("");
     setEditing(false);
     if (mode === "improve" && !file && !savedPdfBase64) {
       return setError("Please upload your resume pdf.");
@@ -180,6 +239,7 @@ const BuildResumePage = () => {
         mode: "manual" | "improve";
         formData?: Record<string, unknown>;
         pdfBase64?: string;
+        feedbackNotes?: string;
       } = { mode };
       if (mode === "manual") {
         payload.formData = {
@@ -205,6 +265,9 @@ const BuildResumePage = () => {
         };
       } else {
         payload.pdfBase64 = savedPdfBase64 || (await toBase64(file!));
+        if (feedbackNotes.trim()) {
+          payload.feedbackNotes = feedbackNotes.trim();
+        }
       }
 
       const { data } = await axios.post(
@@ -581,6 +644,19 @@ const BuildResumePage = () => {
 
         {mode === "improve" && (
           <>
+            {feedbackNotes && (
+              <div className="glass-card p-4 border-indigo-500/30 flex items-start gap-3">
+                <Sparkles size={16} className="text-indigo-400 shrink-0 mt-0.5" />
+                <div className="text-xs text-white/75 flex-1">
+                  <p className="font-semibold text-white">
+                    ATS & Keyword Optimization Loaded from Analyse
+                  </p>
+                  <p className="text-white/45 mt-1 whitespace-pre-line">
+                    {feedbackNotes}
+                  </p>
+                </div>
+              </div>
+            )}
             <div
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => {
@@ -972,12 +1048,48 @@ const BuildResumePage = () => {
               )}
             </div>
 
-            <button
-              onClick={() => generateResumePDF(result, template)}
-              className="btn-primary py-3.5 rounded-xl text-sm font-semibold flex items-center justify-center gap-2"
-            >
-              <Download size={16} /> Download PDF ({template})
-            </button>
+            <div className="grid sm:grid-cols-2 gap-3">
+              <button
+                onClick={() => generateResumePDF(result, template)}
+                className="btn-primary py-3.5 rounded-xl text-sm font-semibold flex items-center justify-center gap-2"
+              >
+                <Download size={16} /> Download PDF ({template})
+              </button>
+              <button
+                type="button"
+                onClick={handleShare}
+                disabled={sharing}
+                className="glass-card py-3.5 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 hover:border-indigo-400/40 cursor-pointer"
+              >
+                <Share2 size={16} className="text-emerald-400" />
+                {sharing ? "Creating Link..." : "Share Public Link"}
+              </button>
+            </div>
+
+            {shareUrl && (
+              <div className="glass-card p-4 border-emerald-500/30 flex items-center justify-between flex-wrap gap-3 text-xs">
+                <span className="text-emerald-300 truncate">{shareUrl}</span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(shareUrl);
+                      toast.success("Copied!");
+                    }}
+                    className="feature-pill gap-1 cursor-pointer hover:text-white"
+                  >
+                    <Copy size={11} /> Copy
+                  </button>
+                  <Link
+                    to={shareUrl.replace(window.location.origin, "")}
+                    target="_blank"
+                    className="feature-pill gap-1 text-indigo-300 hover:text-indigo-200"
+                  >
+                    Open <ExternalLink size={11} />
+                  </Link>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>

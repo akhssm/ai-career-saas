@@ -2,7 +2,13 @@ import { useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { useAppData } from "../context/AppContext";
 import type { Job, LiveJob } from "../types";
-import { getErrorMessage, matchBg, matchColor, toBase64 } from "../utils";
+import {
+  createSampleResumePDFBase64,
+  getErrorMessage,
+  matchBg,
+  matchColor,
+  toBase64,
+} from "../utils";
 import axios from "axios";
 import { server } from "../main";
 import {
@@ -15,6 +21,7 @@ import {
   Globe,
   Loader2,
   Plus,
+  Sparkles,
   Upload,
   X,
 } from "lucide-react";
@@ -252,20 +259,37 @@ const JobMatcherPage = () => {
               <p className="text-white/35 text-sm mt-0.5">
                 or click to browse • PDF only • max 5MB
               </p>
-              {user?.defaultResumeBase64 && !savedPdfBase64 && (
+              <div className="flex flex-wrap justify-center gap-2 mt-2">
+                {user?.defaultResumeBase64 && !savedPdfBase64 && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setFile(null);
+                      setSavedPdfBase64(user.defaultResumeBase64!);
+                      setError("");
+                    }}
+                    className="btn-primary px-3.5 py-1.5 rounded-full text-xs"
+                  >
+                    Use Saved Master Resume ({user.defaultResumeName || "PDF"})
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={(e) => {
+                  onClick={async (e) => {
                     e.stopPropagation();
+                    const sample = await createSampleResumePDFBase64();
                     setFile(null);
-                    setSavedPdfBase64(user.defaultResumeBase64!);
+                    setSavedPdfBase64(sample);
                     setError("");
+                    toast.success("Sample resume loaded — click Find Best Jobs!");
                   }}
-                  className="btn-primary px-3.5 py-1.5 rounded-full text-xs mt-2"
+                  className="feature-pill gap-1.5 px-3.5 py-1.5 cursor-pointer hover:border-white/25 hover:text-white"
                 >
-                  Use Saved Master Resume ({user.defaultResumeName || "PDF"})
+                  <Sparkles size={11} className="text-emerald-400" /> Use
+                  Sample Resume
                 </button>
-              )}
+              </div>
             </div>
             <input
               type="file"

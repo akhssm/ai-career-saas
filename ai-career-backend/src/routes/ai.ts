@@ -8,7 +8,9 @@ import {
   fetchLiveJobs,
   generateCoverLetter,
   generateInterview,
+  generateSkillRoadmap,
   jobMatcher,
+  optimizeLinkedin,
 } from "../controllers/ai.js";
 
 const router = express.Router();
@@ -27,6 +29,8 @@ router.post("/interview", isAuth, generateInterview);
 router.post("/interview-evaluate", isAuth, evaluateInterviewAnswer);
 router.post("/resume-build", isAuth, buildResume);
 router.post("/cover-letter", isAuth, generateCoverLetter);
+router.post("/linkedin-optimize", isAuth, optimizeLinkedin);
+router.post("/skill-roadmap", isAuth, generateSkillRoadmap);
 router.get("/live-jobs", isAuth, fetchLiveJobs);
 
 export default router;

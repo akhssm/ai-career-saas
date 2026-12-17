@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useAppData } from "../context/AppContext";
 import { Link, NavLink } from "react-router-dom";
-import { Menu, X } from "lucide-react";
+import { History, Menu, X } from "lucide-react";
 
 const NAV_LINKS = [
   { to: "/dashboard", label: "Dashboard" },
@@ -10,8 +10,8 @@ const NAV_LINKS = [
   { to: "/resumebuilder", label: "Resume" },
   { to: "/coverletter", label: "CoverLetter" },
   { to: "/interviewprep", label: "Interview" },
+  { to: "/linkedin", label: "LinkedIn" },
   { to: "/tracker", label: "Tracker" },
-  { to: "/history", label: "History" },
 ];
 
 const desktopLinkClass = ({ isActive }: { isActive: boolean }) =>
@@ -33,7 +33,7 @@ const Navbar = () => {
   const { isAuth, user } = useAppData();
 
   return (
-    <nav className="fixed top-0 inset-x-0 z-50 flex items-center justify-between gap-4 px-6 md:px-10 py-4 border-b border-white/6 bg-[#080b14]/85 backdrop-blur-xl">
+    <nav className="fixed top-0 inset-x-0 z-50 flex items-center justify-between gap-4 px-6 md:px-10 py-4 border-b border-white/6 bg-[#080b14]/85 backdrop-blur-xl print:hidden">
       <Link to={"/"} className="flex items-center gap-3 shrink-0">
         <div className="w-9 h-9 rounded-xl bg-linear-to-br from-indigo-500 to-emerald-400 flex items-center justify-center shadow-lg shadow-indigo-500/30 text-xl">
           📚
@@ -54,27 +54,43 @@ const Navbar = () => {
         ))}
       </div>
 
-      <div className="hidden lg:flex items-center gap-3 shrink-0">
+      <div className="hidden lg:flex items-center gap-2 shrink-0">
         {isAuth ? (
-          <NavLink
-            to={"/account"}
-            className={({ isActive }) =>
-              `flex items-center gap-2.5 px-2.5 py-1 rounded-xl transition-all ${
-                isActive
-                  ? "bg-white/10 ring-1 ring-indigo-400/50"
-                  : "hover:bg-white/5"
-              }`
-            }
-          >
-            <img
-              src={user?.image || "/user.png"}
-              alt=""
-              className="w-9 h-9 rounded-full object-cover ring-2 ring-white/10"
-            />
-            <span className="text-sm font-medium text-white/80">
-              {user?.name?.split(" ")[0]}
-            </span>
-          </NavLink>
+          <>
+            <NavLink
+              to={"/history"}
+              title="Saved History"
+              aria-label="Saved History"
+              className={({ isActive }) =>
+                `p-2 rounded-xl transition-all ${
+                  isActive
+                    ? "bg-white/10 text-white ring-1 ring-indigo-400/50"
+                    : "text-white/55 hover:text-white hover:bg-white/5"
+                }`
+              }
+            >
+              <History size={18} />
+            </NavLink>
+            <NavLink
+              to={"/account"}
+              className={({ isActive }) =>
+                `flex items-center gap-2.5 px-2.5 py-1 rounded-xl transition-all ${
+                  isActive
+                    ? "bg-white/10 ring-1 ring-indigo-400/50"
+                    : "hover:bg-white/5"
+                }`
+              }
+            >
+              <img
+                src={user?.image || "/user.png"}
+                alt=""
+                className="w-9 h-9 rounded-full object-cover ring-2 ring-white/10"
+              />
+              <span className="text-sm font-medium text-white/80">
+                {user?.name?.split(" ")[0]}
+              </span>
+            </NavLink>
+          </>
         ) : (
           <>
             <NavLink to={"/login"} className={desktopLinkClass}>
@@ -114,6 +130,20 @@ const Navbar = () => {
               {item.label}
             </NavLink>
           ))}
+          <NavLink
+            to="/history"
+            onClick={() => setOpen(false)}
+            className={mobileLinkClass}
+          >
+            History
+          </NavLink>
+          <NavLink
+            to="/roadmap"
+            onClick={() => setOpen(false)}
+            className={mobileLinkClass}
+          >
+            Skill Roadmap
+          </NavLink>
 
           <div className="divider-subtle my-1" />
 

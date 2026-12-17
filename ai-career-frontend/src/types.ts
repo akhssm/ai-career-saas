@@ -151,13 +151,50 @@ export type HistoryType =
   | "job-matcher"
   | "interview"
   | "resume-build"
-  | "cover-letter";
+  | "cover-letter"
+  | "linkedin"
+  | "roadmap";
+
+export interface LinkedinData {
+  headlines: string[];
+  about: string;
+  keywords: string[];
+  experienceTips: string[];
+  outreachMessages: {
+    referralDM: string;
+    recruiterColdEmail: string;
+    thankYouNote: string;
+  };
+}
+
+export interface RoadmapDay {
+  day: number;
+  topic: string;
+  tasks: string[];
+  practiceTask: string;
+}
+
+export interface SkillRoadmapData {
+  skill: string;
+  targetRole: string;
+  estimatedHoursPerDay: string;
+  overview: string;
+  days: RoadmapDay[];
+  miniProject: {
+    title: string;
+    description: string;
+    bulletForResume: string;
+  };
+  interviewQuestions: string[];
+}
 
 export type HistoryResult =
   | Analysis
   | ResumeData
   | InterviewData
   | CoverLetterData
+  | LinkedinData
+  | SkillRoadmapData
   | { jobs: Job[]; summary: string };
 
 export interface HistoryItem {
@@ -185,6 +222,7 @@ export interface JobApplication {
   jobUrl: string;
   status: ApplicationStatus;
   notes: string;
+  followUpDate?: string | null;
   appliedAt?: string;
   createdAt: string;
   updatedAt: string;

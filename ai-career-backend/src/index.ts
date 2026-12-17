@@ -8,6 +8,7 @@ import aiRoutes from "./routes/ai.js";
 import paymentRoutes from "./routes/payment.js";
 import historyRoutes from "./routes/history.js";
 import applicationRoutes from "./routes/application.js";
+import shareRoutes from "./routes/share.js";
 import { razorpayWebhook } from "./controllers/payment.js";
 
 dotenv.config();
@@ -74,6 +75,7 @@ app.use("/api/ai", aiRoutes);
 app.use("/api/payment", paymentRoutes);
 app.use("/api/history", historyRoutes);
 app.use("/api/applications", applicationRoutes);
+app.use("/api/share", shareRoutes);
 
 const port = process.env.PORT || 5000;
 

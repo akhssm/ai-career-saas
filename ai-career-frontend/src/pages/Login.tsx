@@ -267,6 +267,17 @@ const Login = ({ initialMode }: LoginProps) => {
               </button>
             </div>
 
+            {authMode === "login" && (
+              <div className="flex justify-end -mt-1">
+                <Link
+                  to="/forgot-password"
+                  className="text-[11px] text-indigo-300/80 hover:text-indigo-200"
+                >
+                  Forgot password?
+                </Link>
+              </div>
+            )}
+
             <button
               type="submit"
               disabled={loading}

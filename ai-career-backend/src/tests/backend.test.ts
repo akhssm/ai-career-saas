@@ -11,7 +11,9 @@ import {
   verifyWebhookSignature,
 } from "../utils/paymentHelpers.js";
 import {
+  createResetToken,
   hashPassword,
+  hashResetToken,
   validateCredentials,
   verifyPassword,
 } from "../utils/password.js";
@@ -201,5 +203,14 @@ describe("Password auth helpers", () => {
       }),
       null
     );
+  });
+
+  it("creates unique reset tokens whose SHA-256 hash matches deterministically", () => {
+    const t1 = createResetToken();
+    const t2 = createResetToken();
+    assert.notEqual(t1.rawToken, t2.rawToken);
+    assert.equal(t1.rawToken.length, 64);
+    assert.equal(hashResetToken(t1.rawToken), t1.tokenHash);
+    assert.notEqual(hashResetToken(t2.rawToken), t1.tokenHash);
   });
 });

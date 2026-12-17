@@ -5,7 +5,9 @@ import TryCatch from "../middlewares/trycatch.js";
 import { AuthenticatedRequest } from "../middlewares/isAuth.js";
 import User, { IUser } from "../models/User.js";
 import {
+  createResetToken,
   hashPassword,
+  hashResetToken,
   validateCredentials,
   verifyPassword,
 } from "../utils/password.js";
@@ -230,3 +232,102 @@ export const updatePassword = TryCatch(
     });
   }
 );
+
+export const forgotPassword = TryCatch(async (req, res) => {
+  const email = String(req.body.email || "")
+    .trim()
+    .toLowerCase();
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({ message: "Please enter a valid email" });
+  }
+
+  const user = await User.findOne({ email });
+  if (!user) {
+    return res.json({
+      message:
+        "If an account with that email exists, password reset instructions have been prepared.",
+    });
+  }
+
+  const { rawToken, tokenHash } = createResetToken();
+  user.resetPasswordToken = tokenHash;
+  user.resetPasswordExpires = new Date(Date.now() + 15 * 60 * 1000);
+  await user.save();
+
+  const frontendBase = (
+    process.env.FRONTEND_URL?.split(",")[0] || "http://localhost:5174"
+  ).trim();
+  const resetUrl = `${frontendBase}/reset-password?token=${rawToken}`;
+
+  if (process.env.RESEND_API_KEY) {
+    try {
+      await axios.post(
+        "https://api.resend.com/emails",
+        {
+          from: process.env.EMAIL_FROM || "CareerAI <onboarding@resend.dev>",
+          to: [user.email],
+          subject: "Reset your CareerAI password",
+          html: `<p>Click the link below to reset your CareerAI password (expires in 15 minutes):</p><p><a href="${resetUrl}">${resetUrl}</a></p>`,
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+            "Content-Type": "application/json",
+          },
+          timeout: 8000,
+        }
+      );
+
+      return res.json({
+        message: "Password reset link sent to your email.",
+      });
+    } catch (err: any) {
+      console.error("Email send failed:", err?.message);
+    }
+  }
+
+  return res.json({
+    message:
+      "Password reset link generated (valid for 15 minutes). Use the link below to set a new password.",
+    resetUrl: process.env.NODE_ENV === "production" ? undefined : resetUrl,
+  });
+});
+
+export const resetPassword = TryCatch(async (req, res) => {
+  const token = String(req.body.token || "").trim();
+  const newPassword = String(req.body.newPassword || "");
+
+  if (!token) {
+    return res.status(400).json({ message: "Reset token is required" });
+  }
+  if (newPassword.length < 6) {
+    return res
+      .status(400)
+      .json({ message: "Password must be at least 6 characters" });
+  }
+
+  const tokenHash = hashResetToken(token);
+  const user = await User.findOne({
+    resetPasswordToken: tokenHash,
+    resetPasswordExpires: { $gt: new Date() },
+  }).select("+password +resetPasswordToken +resetPasswordExpires");
+
+  if (!user) {
+    return res
+      .status(400)
+      .json({ message: "Reset link is invalid or has expired" });
+  }
+
+  user.password = hashPassword(newPassword);
+  user.resetPasswordToken = null;
+  user.resetPasswordExpires = null;
+  if (user.authProvider === "google") {
+    user.authProvider = "both";
+  }
+  await user.save();
+
+  res.json({
+    message: "Password reset successful. You can now sign in.",
+  });
+});
