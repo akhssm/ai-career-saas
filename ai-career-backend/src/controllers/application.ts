@@ -48,6 +48,7 @@ export const createApplication = TryCatch(
       jobUrl = "",
       status = "saved",
       notes = "",
+      resumeVariant = "",
       followUpDate = null,
     } = req.body;
 
@@ -70,6 +71,7 @@ export const createApplication = TryCatch(
       jobUrl: String(jobUrl || "").trim(),
       status: normalizedStatus,
       notes: String(notes || "").trim(),
+      resumeVariant: String(resumeVariant || "").trim(),
       followUpDate: followUpDate ? new Date(followUpDate) : null,
       appliedAt: new Date(),
     });
@@ -101,6 +103,7 @@ export const updateApplication = TryCatch(
       jobUrl,
       status,
       notes,
+      resumeVariant,
       followUpDate,
     } = req.body;
 
@@ -111,6 +114,8 @@ export const updateApplication = TryCatch(
     if (typeof salary === "string") updates.salary = salary.trim();
     if (typeof jobUrl === "string") updates.jobUrl = jobUrl.trim();
     if (typeof notes === "string") updates.notes = notes.trim();
+    if (typeof resumeVariant === "string")
+      updates.resumeVariant = resumeVariant.trim();
     if (followUpDate === null || followUpDate === "") {
       updates.followUpDate = null;
     } else if (typeof followUpDate === "string") {

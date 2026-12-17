@@ -13,8 +13,11 @@ import {
   generateInterviewPrompt,
   JobMatcherPrompt,
   linkedinOptimizerPrompt,
+  offerNegotiationPrompt,
   ResumeAnalyserPrompt,
   skillRoadmapPrompt,
+  tailorDiffPrompt,
+  xyzBulletPrompt,
 } from "../config/prompt.js";
 
 dotenv.config();
@@ -430,5 +433,101 @@ export const fetchLiveJobs = TryCatch(
     } catch {
       res.json({ jobs: [] });
     }
+  }
+);
+
+export const coachXyzBullet = TryCatch(
+  async (req: AuthenticatedRequest, res) => {
+    const {
+      originalBullet = "",
+      metricOutcome = "",
+      engineeringAction = "",
+      targetRole = "",
+    } = req.body;
+
+    if (
+      !String(originalBullet).trim() ||
+      !String(metricOutcome).trim() ||
+      !String(engineeringAction).trim()
+    ) {
+      return res.status(400).json({
+        message: "Original bullet, metric outcome, and action details are required",
+      });
+    }
+
+    await runGeminiJsonRequest({
+      req,
+      res,
+      consumeQuota: false,
+      parts: [
+        {
+          text: xyzBulletPrompt({
+            originalBullet: String(originalBullet).trim(),
+            metricOutcome: String(metricOutcome).trim(),
+            engineeringAction: String(engineeringAction).trim(),
+            targetRole: String(targetRole || "").trim(),
+          }),
+        },
+      ],
+    });
+  }
+);
+
+export const tailorResumeDiff = TryCatch(
+  async (req: AuthenticatedRequest, res) => {
+    const { resumeData, jobDescription = "" } = req.body;
+
+    if (!resumeData || !String(jobDescription).trim()) {
+      return res.status(400).json({
+        message: "Resume data and job description are required",
+      });
+    }
+
+    await runGeminiJsonRequest({
+      req,
+      res,
+      parts: [
+        {
+          text: tailorDiffPrompt({
+            resumeData,
+            jobDescription: String(jobDescription).trim(),
+          }),
+        },
+      ],
+    });
+  }
+);
+
+export const generateOfferNegotiation = TryCatch(
+  async (req: AuthenticatedRequest, res) => {
+    const {
+      role = "",
+      company = "",
+      currentSalary = "",
+      market = "india",
+      notes = "",
+    } = req.body;
+
+    if (!String(role).trim() || !String(company).trim()) {
+      return res.status(400).json({
+        message: "Role and company are required",
+      });
+    }
+
+    await runGeminiJsonRequest({
+      req,
+      res,
+      parts: [
+        {
+          text: offerNegotiationPrompt({
+            role: String(role).trim(),
+            company: String(company).trim(),
+            currentSalary: String(currentSalary || "").trim(),
+            market: market === "global" ? "global" : "india",
+            notes: String(notes || "").trim(),
+          }),
+        },
+      ],
+    });
   }
 );

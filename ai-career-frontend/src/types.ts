@@ -131,6 +131,34 @@ export interface JDMatch {
   tailoredTips: string[];
 }
 
+export interface AtsParserEngineCheck {
+  name: string;
+  status: "PASS" | "WARN" | "FAIL";
+  score: number;
+  note: string;
+}
+
+export interface AtsBulletAudit {
+  originalBullet: string;
+  impactScore: number;
+  hasMetric: boolean;
+  issue: string;
+}
+
+export interface AtsParserXray {
+  detectedFields?: {
+    name?: string;
+    email?: string;
+    phone?: string;
+    location?: string;
+    experienceCount?: number;
+    skillsCount?: number;
+  };
+  engines?: AtsParserEngineCheck[];
+  rawExtractedText?: string;
+  bulletAudit?: AtsBulletAudit[];
+}
+
 export interface Analysis {
   atsScore: number;
   scoreBreakdown: {
@@ -143,6 +171,42 @@ export interface Analysis {
   strengths: string[];
   summary: string;
   jdMatch?: JDMatch;
+  atsParserXray?: AtsParserXray;
+}
+
+export interface XyzBulletCoachResult {
+  xyzBullet: string;
+  impactScore: number;
+  breakdown: { x: string; y: string; z: string };
+  whyStronger: string;
+}
+
+export interface TailorDiffItem {
+  id: string;
+  targetType: "summary" | "bullet" | "skills";
+  expIndex: number;
+  bulletIndex: number;
+  sectionLabel: string;
+  before: string;
+  after: string;
+  matchGain: number;
+  reason: string;
+}
+
+export interface TailorDiffResult {
+  estimatedMatchBefore: number;
+  estimatedMatchAfter: number;
+  addedKeywords: string[];
+  diffs: TailorDiffItem[];
+}
+
+export interface OfferNegotiationPack {
+  marketLabel: string;
+  anchorTarget: string;
+  breakdown: { label: string; value: string }[];
+  leveragePoints: string[];
+  counterEmail: string;
+  callTalkingPoints: string[];
 }
 
 export interface CoverLetterData {
@@ -231,6 +295,7 @@ export interface JobApplication {
   jobUrl: string;
   status: ApplicationStatus;
   notes: string;
+  resumeVariant?: string;
   followUpDate?: string | null;
   appliedAt?: string;
   createdAt: string;

@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { useAppData } from "../context/AppContext";
 import { server } from "../main";
+import { DonutChart, HorizontalBarGraph, VerticalBarChart } from "../components/Charts";
 import type { Analysis, HistoryItem, JobApplication } from "../types";
 import { scoreBar, scoreColor } from "../utils";
 
@@ -136,6 +137,58 @@ const DashboardPage = () => {
     (a) => a.status === "applied" || a.status === "interview"
   ).length;
 
+  const statusSegments = [
+    {
+      label: "Saved",
+      value: applications.filter((a) => a.status === "saved").length,
+      color: "#94a3b8",
+    },
+    {
+      label: "Applied",
+      value: applications.filter((a) => a.status === "applied").length,
+      color: "#6366f1",
+    },
+    {
+      label: "Interview",
+      value: applications.filter((a) => a.status === "interview").length,
+      color: "#f59e0b",
+    },
+    {
+      label: "Offer",
+      value: applications.filter((a) => a.status === "offer").length,
+      color: "#34d399",
+    },
+    {
+      label: "Rejected",
+      value: applications.filter((a) => a.status === "rejected").length,
+      color: "#f87171",
+    },
+  ];
+
+  // Variant A/B Callback Conversion grouped by resumeVariant tag
+  const variantMap = new Map<string, { sent: number; callbacks: number }>();
+  applications.forEach((app) => {
+    const key = app.resumeVariant?.trim() || "Master / Unassigned";
+    const entry = variantMap.get(key) || { sent: 0, callbacks: 0 };
+    entry.sent += 1;
+    if (app.status === "interview" || app.status === "offer") {
+      entry.callbacks += 1;
+    }
+    variantMap.set(key, entry);
+  });
+  const variantRows = Array.from(variantMap.entries())
+    .map(([label, stat]) => ({
+      label,
+      value: Math.round((stat.callbacks / stat.sent) * 100),
+      subLabel: `${stat.callbacks}/${stat.sent} callbacks`,
+      color:
+        stat.callbacks > 0
+          ? "linear-gradient(90deg, #10b981 0%, #34d399 100%)"
+          : "linear-gradient(90deg, #6366f1 0%, #818cf8 100%)",
+    }))
+    .sort((a, b) => b.value - a.value)
+    .slice(0, 5);
+
   return (
     <div className="flex-1 pt-24 px-4 md:px-8 pb-12">
       <div className="max-w-5xl mx-auto flex flex-col gap-6">
@@ -230,28 +283,95 @@ const DashboardPage = () => {
                   over time.
                 </p>
               ) : (
-                <div className="flex flex-col gap-3">
-                  {scores.map((s) => (
-                    <div key={s.id} className="flex flex-col gap-1">
-                      <div className="flex justify-between text-xs">
-                        <span className="text-white/70 truncate max-w-[220px]">
-                          {s.title}
-                        </span>
-                        <span className={`font-bold ${scoreColor(s.score)}`}>
-                          {s.score}/100
-                        </span>
+                <div className="flex flex-col gap-5">
+                  <VerticalBarChart
+                    bars={scores.map((s, idx) => ({
+                      label: `Run ${idx + 1}`,
+                      hint: s.title,
+                      value: s.score,
+                      max: 100,
+                      color:
+                        s.score >= 80
+                          ? "linear-gradient(180deg, #10b981 0%, #34d399 100%)"
+                          : s.score >= 60
+                          ? "linear-gradient(180deg, #6366f1 0%, #818cf8 100%)"
+                          : "linear-gradient(180deg, #f59e0b 0%, #fbbf24 100%)",
+                    }))}
+                  />
+                  <div className="flex flex-col gap-2.5 pt-2 border-t border-white/6">
+                    {scores.slice(-3).map((s) => (
+                      <div key={s.id} className="flex flex-col gap-1">
+                        <div className="flex justify-between text-xs">
+                          <span className="text-white/70 truncate max-w-[220px]">
+                            {s.title}
+                          </span>
+                          <span className={`font-bold ${scoreColor(s.score)}`}>
+                            {s.score}/100
+                          </span>
+                        </div>
+                        <div className="h-1.5 bg-white/8 rounded-full overflow-hidden">
+                          <div
+                            className={`h-full bg-linear-to-r ${scoreBar(
+                              s.score
+                            )} rounded-full`}
+                            style={{ width: `${s.score}%` }}
+                          />
+                        </div>
                       </div>
-                      <div className="h-1.5 bg-white/8 rounded-full overflow-hidden">
-                        <div
-                          className={`h-full bg-linear-to-r ${scoreBar(
-                            s.score
-                          )} rounded-full`}
-                          style={{ width: `${s.score}%` }}
-                        />
-                      </div>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
                 </div>
+              )}
+            </div>
+
+            <div className="glass-card p-6 flex flex-col gap-4">
+              <div className="flex items-center justify-between">
+                <p className="text-xs text-white/40 uppercase tracking-widest flex items-center gap-1.5">
+                  <BarChart3 size={13} className="text-indigo-400" /> Application
+                  Pipeline Pie
+                </p>
+                <Link
+                  to="/tracker"
+                  className="text-xs text-indigo-300 hover:text-indigo-200"
+                >
+                  Open Tracker →
+                </Link>
+              </div>
+
+              {applications.length === 0 ? (
+                <p className="text-sm text-white/35 py-6">
+                  Add applications in Job Tracker to visualize your funnel split
+                  from Saved to Offer.
+                </p>
+              ) : (
+                <DonutChart
+                  segments={statusSegments}
+                  centerValue={applications.length}
+                  centerSubLabel="Applications"
+                />
+              )}
+            </div>
+
+            <div className="glass-card p-6 flex flex-col gap-4">
+              <div className="flex items-center justify-between">
+                <p className="text-xs text-white/40 uppercase tracking-widest flex items-center gap-1.5">
+                  <TrendingUp size={13} className="text-emerald-400" /> Resume
+                  Variant A/B Callback Rate
+                </p>
+                <Link
+                  to="/tracker"
+                  className="text-xs text-indigo-300 hover:text-indigo-200"
+                >
+                  Tag Variants →
+                </Link>
+              </div>
+              {variantRows.length === 0 ? (
+                <p className="text-sm text-white/35 py-6">
+                  Tag which resume version you used inside Job Tracker to compare
+                  interview callback rates across variants.
+                </p>
+              ) : (
+                <HorizontalBarGraph rows={variantRows} />
               )}
             </div>
 

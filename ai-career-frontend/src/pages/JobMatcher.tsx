@@ -6,6 +6,7 @@ import {
   AiPageHeader,
   MasterResumeButton,
 } from "../components/AiHelpers";
+import { HorizontalBarGraph } from "../components/Charts";
 import type { Job, LiveJob } from "../types";
 import {
   createSampleResumePDFBase64,
@@ -340,6 +341,25 @@ const JobMatcherPage = () => {
                 {result.summary}
               </p>
             </div>
+
+            {result.jobs.length > 0 && (
+              <div className="glass-card p-5 flex flex-col gap-3">
+                <p className="text-xs text-white/40 uppercase tracking-widest">
+                  Role Match Comparison Bar Graph
+                </p>
+                <HorizontalBarGraph
+                  rows={result.jobs.map((j) => ({
+                    label: j.title,
+                    value: j.matchScore,
+                    subLabel: j.company,
+                    color:
+                      j.matchScore >= 80
+                        ? "linear-gradient(90deg, #10b981 0%, #34d399 100%)"
+                        : "linear-gradient(90deg, #6366f1 0%, #38bdf8 100%)",
+                  }))}
+                />
+              </div>
+            )}
 
             {result.jobs.map((job, i) => (
               <div

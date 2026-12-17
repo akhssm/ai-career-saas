@@ -3,6 +3,12 @@ import crypto from "node:crypto";
 import { describe, it } from "node:test";
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
+import Application from "../models/Application.js";
+import {
+  offerNegotiationPrompt,
+  ResumeAnalyserPrompt,
+  xyzBulletPrompt,
+} from "../config/prompt.js";
 import { isAuth } from "../middlewares/isAuth.js";
 import { createRateLimiter } from "../middlewares/rateLimit.js";
 import {
@@ -217,5 +223,38 @@ describe("Password auth helpers", () => {
     assert.equal(t1.rawToken.length, 64);
     assert.equal(hashResetToken(t1.rawToken), t1.tokenHash);
     assert.notEqual(hashResetToken(t2.rawToken), t1.tokenHash);
+  });
+});
+
+describe("Next-gen prompts and Application schema", () => {
+  it("stores optional resumeVariant on Application documents", () => {
+    const app = new Application({
+      userId: "507f1f77bcf86cd799439011",
+      role: "Backend Engineer",
+      company: "Acme",
+      resumeVariant: "V3 FinTech Tailored",
+    });
+    assert.equal(app.resumeVariant, "V3 FinTech Tailored");
+  });
+
+  it("includes atsParserXray in ResumeAnalyserPrompt and enforces non-fabrication in XYZ prompt", () => {
+    const analyser = ResumeAnalyserPrompt("Seeking Node.js & Kafka");
+    assert.match(analyser, /atsParserXray/);
+    assert.match(analyser, /jdMatch/);
+
+    const xyz = xyzBulletPrompt({
+      originalBullet: "Improved queries",
+      metricOutcome: "1.8s down to 220ms",
+      engineeringAction: "PostgreSQL composite indexing",
+    });
+    assert.match(xyz, /NEVER invent percentages/);
+    assert.match(xyz, /1\.8s down to 220ms/);
+
+    const offer = offerNegotiationPrompt({
+      role: "SDE-2",
+      company: "Razorpay",
+      market: "india",
+    });
+    assert.match(offer, /India CTC/);
   });
 });

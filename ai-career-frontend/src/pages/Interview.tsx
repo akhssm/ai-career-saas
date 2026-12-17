@@ -5,6 +5,7 @@ import {
   AiPageHeader,
   MasterResumeButton,
 } from "../components/AiHelpers";
+import { DonutChart, VerticalBarChart } from "../components/Charts";
 import type { AnswerFeedback, InterviewData, Question } from "../types";
 import {
   AlertCircle,
@@ -617,6 +618,59 @@ const InterviewPrep = () => {
                 </button>
               </div>
             </div>
+
+            {scoreValues.length > 0 && (
+              <div className="grid md:grid-cols-2 gap-4">
+                <div className="glass-card p-5 flex flex-col gap-3">
+                  <p className="text-xs text-white/40 uppercase tracking-widest">
+                    Question Ratings Bar Graph
+                  </p>
+                  <VerticalBarChart
+                    bars={Object.entries(scores).map(([id, val]) => ({
+                      label: `Q${id}`,
+                      value: val,
+                      max: 100,
+                      color:
+                        val >= 80
+                          ? "linear-gradient(180deg, #10b981 0%, #34d399 100%)"
+                          : val >= 60
+                          ? "linear-gradient(180deg, #6366f1 0%, #818cf8 100%)"
+                          : "linear-gradient(180deg, #f59e0b 0%, #fbbf24 100%)",
+                    }))}
+                  />
+                </div>
+                <div className="glass-card p-5 flex flex-col gap-3">
+                  <p className="text-xs text-white/40 uppercase tracking-widest">
+                    Session Progress Pie
+                  </p>
+                  <DonutChart
+                    centerValue={`${avgScore}%`}
+                    centerSubLabel="Avg Rating"
+                    size={148}
+                    segments={[
+                      {
+                        label: "Strong (>=75)",
+                        value: scoreValues.filter((s) => s >= 75).length,
+                        color: "#34d399",
+                      },
+                      {
+                        label: "Needs Polish (<75)",
+                        value: scoreValues.filter((s) => s < 75).length,
+                        color: "#f59e0b",
+                      },
+                      {
+                        label: "Remaining Questions",
+                        value: Math.max(
+                          0,
+                          result.questions.length - scoreValues.length
+                        ),
+                        color: "#475569",
+                      },
+                    ]}
+                  />
+                </div>
+              </div>
+            )}
 
             {result.questions.map((q) => (
               <QCard

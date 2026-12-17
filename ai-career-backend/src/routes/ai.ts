@@ -4,13 +4,16 @@ import { createRateLimiter } from "../middlewares/rateLimit.js";
 import {
   analyseResume,
   buildResume,
+  coachXyzBullet,
   evaluateInterviewAnswer,
   fetchLiveJobs,
   generateCoverLetter,
   generateInterview,
+  generateOfferNegotiation,
   generateSkillRoadmap,
   jobMatcher,
   optimizeLinkedin,
+  tailorResumeDiff,
 } from "../controllers/ai.js";
 
 const router = express.Router();
@@ -31,6 +34,9 @@ router.post("/resume-build", isAuth, buildResume);
 router.post("/cover-letter", isAuth, generateCoverLetter);
 router.post("/linkedin-optimize", isAuth, optimizeLinkedin);
 router.post("/skill-roadmap", isAuth, generateSkillRoadmap);
+router.post("/xyz-bullet", isAuth, coachXyzBullet);
+router.post("/tailor-diff", isAuth, tailorResumeDiff);
+router.post("/offer-negotiation", isAuth, generateOfferNegotiation);
 router.get("/live-jobs", isAuth, fetchLiveJobs);
 
 export default router;

@@ -22,8 +22,10 @@ import {
   AiPageHeader,
   MasterResumeButton,
 } from "../components/AiHelpers";
+import { DonutChart, VerticalBarChart } from "../components/Charts";
 import { ScoreRing } from "../ring";
-import type { Analysis } from "../types";
+import type { Analysis, XyzBulletCoachResult } from "../types";
+import toast from "react-hot-toast";
 import {
   createSampleResumePDFBase64,
   downloadReport,
@@ -43,8 +45,42 @@ const AnalysePage = () => {
   const [jobDescription, setJobDescription] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [xrayTab, setXrayTab] = useState<"engines" | "raw" | "bullets">("engines");
+  const [activeBullet, setActiveBullet] = useState("");
+  const [xyzMetric, setXyzMetric] = useState("");
+  const [xyzAction, setXyzAction] = useState("");
+  const [xyzLoading, setXyzLoading] = useState(false);
+  const [xyzOut, setXyzOut] = useState<XyzBulletCoachResult | null>(null);
 
   const fileRef = useRef<HTMLInputElement>(null);
+
+  async function runBulletCoach() {
+    if (!activeBullet || !xyzMetric.trim() || !xyzAction.trim()) {
+      toast.error("Provide your real metric [Y] and action [Z] first.");
+      return;
+    }
+    setXyzLoading(true);
+    setXyzOut(null);
+    try {
+      const { data } = await axios.post(
+        `${server}/api/ai/xyz-bullet`,
+        {
+          originalBullet: activeBullet,
+          metricOutcome: xyzMetric.trim(),
+          engineeringAction: xyzAction.trim(),
+          targetRole: user?.targetRole || "",
+        },
+        {
+          headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+        }
+      );
+      setXyzOut(data);
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, "Failed to rewrite bullet"));
+    } finally {
+      setXyzLoading(false);
+    }
+  }
 
   async function runAnalysis(pdfBase64: string, fileName: string) {
     setError("");
@@ -250,6 +286,287 @@ const AnalysePage = () => {
                   <Wand2 size={14} /> Fix Issues & Rebuild Resume{" "}
                   <ArrowRight size={13} />
                 </button>
+              )}
+            </div>
+
+            {/* Visual Analytics: Pie/Donut + Vertical Bar Graph */}
+            <div className="grid md:grid-cols-2 gap-4">
+              <div className="glass-card p-6 flex flex-col gap-4">
+                <p className="text-xs text-white/40 uppercase tracking-widest">
+                  {result.jdMatch
+                    ? "JD Keyword Coverage Pie"
+                    : "ATS Pillar Weight Share"}
+                </p>
+                {result.jdMatch ? (
+                  <DonutChart
+                    centerValue={`${result.jdMatch.score}%`}
+                    centerSubLabel="JD Match"
+                    segments={[
+                      {
+                        label: "Matched Keywords",
+                        value: result.jdMatch.matchedKeywords?.length || 0,
+                        color: "#34d399",
+                      },
+                      {
+                        label: "Missing Keywords",
+                        value: result.jdMatch.missingKeywords?.length || 0,
+                        color: "#f59e0b",
+                      },
+                    ]}
+                  />
+                ) : (
+                  <DonutChart
+                    centerValue={`${result.atsScore}%`}
+                    centerSubLabel="Overall ATS"
+                    segments={[
+                      {
+                        label: "Formatting",
+                        value: result.scoreBreakdown.formatting.score,
+                        color: "#6366f1",
+                      },
+                      {
+                        label: "Keywords",
+                        value: result.scoreBreakdown.keywords.score,
+                        color: "#34d399",
+                      },
+                      {
+                        label: "Structure",
+                        value: result.scoreBreakdown.structure.score,
+                        color: "#38bdf8",
+                      },
+                      {
+                        label: "Readability",
+                        value: result.scoreBreakdown.readability.score,
+                        color: "#f472b6",
+                      },
+                    ]}
+                  />
+                )}
+              </div>
+
+              <div className="glass-card p-6 flex flex-col gap-3">
+                <p className="text-xs text-white/40 uppercase tracking-widest">
+                  ATS Category Bar Graph
+                </p>
+                <VerticalBarChart
+                  bars={[
+                    {
+                      label: "Format",
+                      value: result.scoreBreakdown.formatting.score,
+                      max: 100,
+                      color: "linear-gradient(180deg, #6366f1 0%, #818cf8 100%)",
+                    },
+                    {
+                      label: "Keywords",
+                      value: result.scoreBreakdown.keywords.score,
+                      max: 100,
+                      color: "linear-gradient(180deg, #10b981 0%, #34d399 100%)",
+                    },
+                    {
+                      label: "Structure",
+                      value: result.scoreBreakdown.structure.score,
+                      max: 100,
+                      color: "linear-gradient(180deg, #0ea5e9 0%, #38bdf8 100%)",
+                    },
+                    {
+                      label: "Readable",
+                      value: result.scoreBreakdown.readability.score,
+                      max: 100,
+                      color: "linear-gradient(180deg, #ec4899 0%, #f472b6 100%)",
+                    },
+                  ]}
+                />
+              </div>
+            </div>
+
+            {/* Enterprise ATS Parser X-Ray Simulator */}
+            <div className="glass-card p-6 flex flex-col gap-4 border-indigo-500/20">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <div>
+                  <p className="text-xs text-indigo-300 uppercase tracking-widest font-semibold">
+                    Enterprise ATS X-Ray Simulator
+                  </p>
+                  <p className="text-xs text-white/45 mt-0.5">
+                    Inspect how Workday, Taleo &amp; Greenhouse parse your PDF &amp; audit weak bullets.
+                  </p>
+                </div>
+                <div className="flex gap-1.5 flex-wrap">
+                  {(
+                    [
+                      { id: "engines", label: "Parser Engines" },
+                      { id: "raw", label: "Raw Text Stream" },
+                      { id: "bullets", label: "XYZ Bullet Audit" },
+                    ] as const
+                  ).map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setXrayTab(t.id)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                        xrayTab === t.id
+                          ? "btn-primary"
+                          : "bg-white/5 text-white/55 hover:text-white"
+                      }`}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {xrayTab === "engines" && (
+                <div className="grid sm:grid-cols-2 gap-3">
+                  {(
+                    result.atsParserXray?.engines || [
+                      {
+                        name: "Workday / Taleo",
+                        status: result.scoreBreakdown.formatting.score >= 80 ? "PASS" : "WARN",
+                        score: result.scoreBreakdown.formatting.score,
+                        note: result.scoreBreakdown.formatting.feedback,
+                      },
+                      {
+                        name: "Greenhouse / Lever",
+                        status: result.scoreBreakdown.keywords.score >= 75 ? "PASS" : "WARN",
+                        score: result.scoreBreakdown.keywords.score,
+                        note: result.scoreBreakdown.keywords.feedback,
+                      },
+                    ]
+                  ).map((eng) => (
+                    <div
+                      key={eng.name}
+                      className="rounded-xl bg-white/4 border border-white/8 p-4 flex flex-col gap-2"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-bold text-white/90">
+                          {eng.name}
+                        </span>
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                            eng.status === "PASS"
+                              ? "bg-emerald-500/15 border-emerald-400/35 text-emerald-300"
+                              : eng.status === "FAIL"
+                              ? "bg-red-500/15 border-red-400/35 text-red-300"
+                              : "bg-amber-500/15 border-amber-400/35 text-amber-300"
+                          }`}
+                        >
+                          {eng.status} &bull; {eng.score}%
+                        </span>
+                      </div>
+                      <p className="text-xs text-white/55 leading-relaxed">
+                        {eng.note}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {xrayTab === "raw" && (
+                <div className="flex flex-col gap-3">
+                  {result.atsParserXray?.detectedFields && (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+                      {Object.entries(result.atsParserXray.detectedFields).map(
+                        ([k, v]) => (
+                          <div
+                            key={k}
+                            className="bg-white/4 border border-white/8 rounded-xl px-3 py-2"
+                          >
+                            <span className="text-white/35 uppercase text-[10px] block">
+                              {k}
+                            </span>
+                            <span className="text-white/85 font-semibold truncate block">
+                              {String(v)}
+                            </span>
+                          </div>
+                        )
+                      )}
+                    </div>
+                  )}
+                  <pre className="bg-black/35 border border-white/10 rounded-xl p-4 text-xs text-emerald-200/85 font-mono whitespace-pre-wrap leading-relaxed">
+                    {result.atsParserXray?.rawExtractedText ||
+                      `${result.summary}\n\nFormatting: ${result.scoreBreakdown.formatting.feedback}\nStructure: ${result.scoreBreakdown.structure.feedback}`}
+                  </pre>
+                </div>
+              )}
+
+              {xrayTab === "bullets" && (
+                <div className="flex flex-col gap-3">
+                  {(result.atsParserXray?.bulletAudit?.length
+                    ? result.atsParserXray.bulletAudit
+                    : result.suggestions.slice(0, 3).map((s) => ({
+                        originalBullet: s.issue,
+                        impactScore: 48,
+                        hasMetric: false,
+                        issue: s.recommendation,
+                      }))
+                  ).map((item, idx) => (
+                    <div
+                      key={idx}
+                      className="rounded-xl bg-white/4 border border-white/8 p-4 flex flex-col gap-2"
+                    >
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <span className="text-xs font-semibold text-amber-300">
+                          Impact Score: {item.impactScore}/100 &bull; {item.issue}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveBullet(item.originalBullet);
+                            setXyzOut(null);
+                            setXyzMetric("");
+                            setXyzAction("");
+                          }}
+                          className="feature-pill gap-1 cursor-pointer hover:border-indigo-400/50 hover:text-white"
+                        >
+                          <Wand2 size={11} className="text-indigo-300" /> Fix
+                          with XYZ Coach
+                        </button>
+                      </div>
+                      <p className="text-xs text-white/75">
+                        &ldquo;{item.originalBullet}&rdquo;
+                      </p>
+                    </div>
+                  ))}
+
+                  {activeBullet && (
+                    <div className="rounded-xl bg-indigo-500/10 border border-indigo-400/35 p-4 flex flex-col gap-3">
+                      <p className="text-xs font-bold text-indigo-200">
+                        Zero-Hallucination XYZ Bullet Coach
+                      </p>
+                      <div className="grid sm:grid-cols-2 gap-2.5">
+                        <input
+                          value={xyzMetric}
+                          onChange={(e) => setXyzMetric(e.target.value)}
+                          placeholder="Verified metric [Y] (e.g. cut latency 40%)"
+                          className="input-field text-xs"
+                        />
+                        <input
+                          value={xyzAction}
+                          onChange={(e) => setXyzAction(e.target.value)}
+                          placeholder="How & scale [Z] (e.g. Redis cache for 50K users)"
+                          className="input-field text-xs"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={runBulletCoach}
+                        disabled={xyzLoading}
+                        className="btn-primary py-2 rounded-lg text-xs font-semibold"
+                      >
+                        {xyzLoading
+                          ? "Generating Honest XYZ Rewrite..."
+                          : "Rewrite with My Real Metrics"}
+                      </button>
+                      {xyzOut && (
+                        <div className="rounded-lg bg-black/25 border border-emerald-500/30 p-3 text-xs space-y-1">
+                          <p className="font-bold text-emerald-300">
+                            Impact {xyzOut.impactScore}/100: {xyzOut.xyzBullet}
+                          </p>
+                          <p className="text-white/55">{xyzOut.whyStronger}</p>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
               )}
             </div>
 

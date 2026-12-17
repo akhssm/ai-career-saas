@@ -2,21 +2,31 @@ import { useEffect, useState } from "react";
 import axios from "axios";
 import toast from "react-hot-toast";
 import {
+  BadgeIndianRupee,
+  BarChart3,
   Briefcase,
   Calendar,
   Check,
   Columns3,
+  Copy,
   ExternalLink,
   List,
   Loader2,
   Pencil,
   Plus,
   Search,
+  Sparkles,
   Trash2,
   X,
 } from "lucide-react";
 import { server } from "../main";
-import type { ApplicationStatus, JobApplication } from "../types";
+import { DonutChart, HorizontalBarGraph } from "../components/Charts";
+import type {
+  ApplicationStatus,
+  HistoryItem,
+  JobApplication,
+  OfferNegotiationPack,
+} from "../types";
 import { getErrorMessage } from "../utils";
 
 const STATUSES: { key: ApplicationStatus; label: string; badge: string }[] = [
@@ -63,7 +73,16 @@ const TrackerPage = () => {
   const [followUpDate, setFollowUpDate] = useState("");
   const [status, setStatus] = useState<ApplicationStatus>("applied");
   const [notes, setNotes] = useState("");
+  const [resumeVariant, setResumeVariant] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [showAnalytics, setShowAnalytics] = useState(true);
+  const [variantSuggestions, setVariantSuggestions] = useState<string[]>([]);
+
+  // Offer Negotiation Pack state
+  const [offerTargetApp, setOfferTargetApp] = useState<JobApplication | null>(null);
+  const [offerMarket, setOfferMarket] = useState<"india" | "global">("india");
+  const [offerLoading, setOfferLoading] = useState(false);
+  const [offerPack, setOfferPack] = useState<OfferNegotiationPack | null>(null);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState<{
@@ -73,6 +92,7 @@ const TrackerPage = () => {
     salary: string;
     jobUrl: string;
     followUpDate: string;
+    resumeVariant: string;
     notes: string;
   }>({
     role: "",
@@ -81,20 +101,60 @@ const TrackerPage = () => {
     salary: "",
     jobUrl: "",
     followUpDate: "",
+    resumeVariant: "",
     notes: "",
   });
 
   async function loadApplications() {
     setLoading(true);
     try {
-      const { data } = await axios.get(`${server}/api/applications`, {
-        headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
-      });
-      setApplications(data?.applications || []);
+      const headers = { Authorization: `Bearer ${localStorage.getItem("token")}` };
+      const [appRes, histRes] = await Promise.all([
+        axios.get(`${server}/api/applications`, { headers }),
+        axios
+          .get(`${server}/api/history`, { headers })
+          .catch(() => ({ data: { items: [] } })),
+      ]);
+      setApplications(appRes.data?.applications || []);
+      const resumeTitles = (histRes.data?.items || ([] as HistoryItem[]))
+        .filter((h: HistoryItem) => h.type === "resume-build")
+        .map((h: HistoryItem) => h.title);
+      setVariantSuggestions(
+        Array.from(
+          new Set(["V1 Master Resume", "V2 Backend Tailored", ...resumeTitles])
+        ).slice(0, 8)
+      );
     } catch (err: unknown) {
       toast.error(getErrorMessage(err, "Failed to load applications"));
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function runOfferPack(app: JobApplication, mkt: "india" | "global") {
+    setOfferTargetApp(app);
+    setOfferMarket(mkt);
+    setOfferLoading(true);
+    setOfferPack(null);
+    try {
+      const { data } = await axios.post(
+        `${server}/api/ai/offer-negotiation`,
+        {
+          role: app.role,
+          company: app.company,
+          currentSalary: app.salary || "",
+          market: mkt,
+          notes: app.notes || "",
+        },
+        {
+          headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+        }
+      );
+      setOfferPack(data);
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, "Could not generate negotiation pack"));
+    } finally {
+      setOfferLoading(false);
     }
   }
 
@@ -121,6 +181,7 @@ const TrackerPage = () => {
           jobUrl: jobUrl.trim(),
           followUpDate: followUpDate || null,
           status,
+          resumeVariant: resumeVariant.trim(),
           notes: notes.trim(),
         },
         {
@@ -134,6 +195,7 @@ const TrackerPage = () => {
       setSalary("");
       setJobUrl("");
       setFollowUpDate("");
+      setResumeVariant("");
       setNotes("");
       setShowForm(false);
       toast.success("Application added");
@@ -153,6 +215,7 @@ const TrackerPage = () => {
       salary: string;
       jobUrl: string;
       followUpDate: string | null;
+      resumeVariant: string;
       status: ApplicationStatus;
       notes: string;
     }>
@@ -198,6 +261,7 @@ const TrackerPage = () => {
       followUpDate: app.followUpDate
         ? String(app.followUpDate).slice(0, 10)
         : "",
+      resumeVariant: app.resumeVariant || "",
       notes: app.notes || "",
     });
   }
@@ -234,7 +298,18 @@ const TrackerPage = () => {
               Track every opportunity from Saved to Offer.
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            {applications.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowAnalytics((v) => !v)}
+                className={`feature-pill gap-1.5 px-3 py-2 cursor-pointer ${
+                  showAnalytics ? "border-indigo-400/50 text-indigo-200" : ""
+                }`}
+              >
+                <BarChart3 size={13} /> {showAnalytics ? "Hide" : "Show"} Charts
+              </button>
+            )}
             <div className="glass-card p-1 flex gap-1">
               <button
                 type="button"
@@ -296,6 +371,177 @@ const TrackerPage = () => {
           ))}
         </div>
 
+        {applications.length > 0 && showAnalytics && (() => {
+          const donutSegments = [
+            { label: "Saved", value: counts.saved, color: "#94a3b8" },
+            { label: "Applied", value: counts.applied, color: "#6366f1" },
+            { label: "Interview", value: counts.interview, color: "#f59e0b" },
+            { label: "Offer", value: counts.offer, color: "#34d399" },
+            { label: "Rejected", value: counts.rejected, color: "#f87171" },
+          ];
+          const vStats = new Map<string, { sent: number; callbacks: number }>();
+          applications.forEach((a) => {
+            const key = a.resumeVariant?.trim() || "Master / Unassigned";
+            const cur = vStats.get(key) || { sent: 0, callbacks: 0 };
+            cur.sent += 1;
+            if (a.status === "interview" || a.status === "offer") {
+              cur.callbacks += 1;
+            }
+            vStats.set(key, cur);
+          });
+          const abRows = Array.from(vStats.entries())
+            .map(([label, st]) => ({
+              label,
+              value: Math.round((st.callbacks / st.sent) * 100),
+              subLabel: `${st.callbacks}/${st.sent} callbacks`,
+              color:
+                st.callbacks > 0
+                  ? "linear-gradient(90deg, #10b981 0%, #34d399 100%)"
+                  : "linear-gradient(90deg, #6366f1 0%, #818cf8 100%)",
+            }))
+            .sort((a, b) => b.value - a.value);
+
+          return (
+            <div className="grid md:grid-cols-2 gap-4">
+              <div className="glass-card p-5 flex flex-col gap-3">
+                <p className="text-xs text-white/40 uppercase tracking-widest">
+                  Application Status Pie Chart
+                </p>
+                <DonutChart
+                  segments={donutSegments}
+                  centerValue={applications.length}
+                  centerSubLabel="Jobs"
+                  size={150}
+                />
+              </div>
+              <div className="glass-card p-5 flex flex-col gap-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs text-white/40 uppercase tracking-widest">
+                    Resume Variant A/B Conversion
+                  </p>
+                  <span className="text-[11px] text-white/35">
+                    Interview + Offer rate
+                  </span>
+                </div>
+                <HorizontalBarGraph rows={abRows} />
+              </div>
+            </div>
+          );
+        })()}
+
+        {offerTargetApp && (
+          <div className="glass-card p-6 border-emerald-500/35 flex flex-col gap-4">
+            <div className="flex items-start justify-between gap-3 flex-wrap">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-widest text-emerald-300 flex items-center gap-1.5">
+                  <Sparkles size={13} /> Offer Counter-Offer &amp; Negotiation Pack
+                </p>
+                <h3 className="text-base font-bold text-white mt-0.5">
+                  {offerTargetApp.role} at {offerTargetApp.company}
+                </h3>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => runOfferPack(offerTargetApp, "india")}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                    offerMarket === "india"
+                      ? "btn-primary"
+                      : "bg-white/5 text-white/60"
+                  }`}
+                >
+                  India CTC (INR)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => runOfferPack(offerTargetApp, "global")}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                    offerMarket === "global"
+                      ? "btn-primary"
+                      : "bg-white/5 text-white/60"
+                  }`}
+                >
+                  Global (USD)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOfferTargetApp(null);
+                    setOfferPack(null);
+                  }}
+                  className="p-1.5 rounded-lg bg-white/5 text-white/50 hover:text-white cursor-pointer"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            </div>
+
+            {offerLoading ? (
+              <div className="flex items-center gap-2 text-xs text-white/60 py-4">
+                <Loader2 size={16} className="animate-spin text-emerald-400" />{" "}
+                Crafting tailored negotiation anchor &amp; email script...
+              </div>
+            ) : (
+              offerPack && (
+                <div className="grid md:grid-cols-2 gap-4 text-xs">
+                  <div className="flex flex-col gap-2.5 bg-white/4 border border-white/8 rounded-xl p-4">
+                    <div className="flex items-center justify-between">
+                      <span className="text-white/45 uppercase text-[10px] tracking-wider">
+                        {offerPack.marketLabel}
+                      </span>
+                      <span className="font-bold text-emerald-300">
+                        Anchor: {offerPack.anchorTarget}
+                      </span>
+                    </div>
+                    {offerPack.breakdown?.map((row) => (
+                      <div
+                        key={row.label}
+                        className="flex justify-between gap-2 border-t border-white/6 pt-2"
+                      >
+                        <span className="text-white/50">{row.label}</span>
+                        <span className="font-semibold text-white/90 text-right">
+                          {row.value}
+                        </span>
+                      </div>
+                    ))}
+                    <div className="pt-1">
+                      <p className="text-[11px] font-semibold text-indigo-300 mb-1">
+                        Key Leverage Points
+                      </p>
+                      <ul className="list-disc pl-4 space-y-1 text-white/65">
+                        {offerPack.leveragePoints?.map((p, i) => (
+                          <li key={i}>{p}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-2.5 bg-white/4 border border-white/8 rounded-xl p-4">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-white/85">
+                        Ready-to-Send Recruiter Counter Email
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(offerPack.counterEmail);
+                          toast.success("Counter email copied!");
+                        }}
+                        className="feature-pill gap-1 cursor-pointer hover:text-white"
+                      >
+                        <Copy size={11} /> Copy
+                      </button>
+                    </div>
+                    <p className="text-white/70 leading-relaxed whitespace-pre-line">
+                      {offerPack.counterEmail}
+                    </p>
+                  </div>
+                </div>
+              )
+            )}
+          </div>
+        )}
+
         {showForm && (
           <form
             onSubmit={handleCreate}
@@ -354,6 +600,18 @@ const TrackerPage = () => {
                   className="input-field"
                 />
               </div>
+              <input
+                value={resumeVariant}
+                onChange={(e) => setResumeVariant(e.target.value)}
+                list="resume-variant-options"
+                placeholder="Resume Variant used (e.g. V2 Backend)"
+                className="input-field"
+              />
+              <datalist id="resume-variant-options">
+                {variantSuggestions.map((v) => (
+                  <option key={v} value={v} />
+                ))}
+              </datalist>
             </div>
             <textarea
               value={notes}
@@ -557,6 +815,18 @@ const TrackerPage = () => {
                           }
                           className="input-field py-2 text-xs"
                         />
+                        <input
+                          value={editDraft.resumeVariant}
+                          onChange={(e) =>
+                            setEditDraft({
+                              ...editDraft,
+                              resumeVariant: e.target.value,
+                            })
+                          }
+                          list="resume-variant-options"
+                          placeholder="Resume Variant (e.g. V2 Backend)"
+                          className="input-field py-2 text-xs"
+                        />
                       </div>
                       <textarea
                         value={editDraft.notes}
@@ -600,6 +870,11 @@ const TrackerPage = () => {
                             >
                               {app.status}
                             </span>
+                            {app.resumeVariant && (
+                              <span className="text-[10px] px-2 py-0.5 rounded-full bg-indigo-500/10 border border-indigo-400/25 text-indigo-200">
+                                {app.resumeVariant}
+                              </span>
+                            )}
                           </div>
                           <p className="text-xs text-white/45 mt-1">
                             {app.company} • {app.location}
@@ -617,6 +892,16 @@ const TrackerPage = () => {
                         </div>
 
                         <div className="flex items-center gap-2">
+                          {(app.status === "offer" ||
+                            app.status === "interview") && (
+                            <button
+                              type="button"
+                              onClick={() => runOfferPack(app, offerMarket)}
+                              className="feature-pill gap-1 border-emerald-400/40 text-emerald-300 hover:bg-emerald-500/15 cursor-pointer"
+                            >
+                              <BadgeIndianRupee size={12} /> Offer Script
+                            </button>
+                          )}
                           <select
                             value={app.status}
                             onChange={(e) =>

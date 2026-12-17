@@ -30,7 +30,30 @@ The JSON object should have the following structure:
     }
   ],
   "strengths": ["List of things the resume does well for ATS"],
-  "summary":   "A brief 2-3 sentence summary of the overall ATS performance"${
+  "summary":   "A brief 2-3 sentence summary of the overall ATS performance",
+  "atsParserXray": {
+    "detectedFields": {
+      "name": "Candidate Name or Missing",
+      "email": "Detected or Missing",
+      "phone": "Detected or Missing",
+      "location": "Detected or Missing",
+      "experienceCount": 2,
+      "skillsCount": 10
+    },
+    "engines": [
+      { "name": "Workday / Taleo", "status": "PASS", "score": 92, "note": "Single-column reading order & standard headings parsed cleanly." },
+      { "name": "Greenhouse / Lever", "status": "PASS", "score": 95, "note": "Tech stack entities and dates extracted accurately." }
+    ],
+    "rawExtractedText": "Concise 8-12 line linear plain-text preview of how an enterprise ATS parser extracts the top of this PDF.",
+    "bulletAudit": [
+      {
+        "originalBullet": "Exact weak bullet copied from the resume that lacks measurable impact (max 3)",
+        "impactScore": 45,
+        "hasMetric": false,
+        "issue": "Missing quantifiable metric or scale [Y]"
+      }
+    ]
+  }${
     jobDescription?.trim()
       ? `,
   "jdMatch": {
@@ -343,4 +366,112 @@ Respond ONLY in valid JSON with this exact structure:
 Rules:
 - Include exactly 7 day entries (day 1 through day 7)
 - Keep tasks practical and interview-focused
+`;
+
+export const xyzBulletPrompt = (params: {
+  originalBullet: string;
+  metricOutcome: string;
+  engineeringAction: string;
+  targetRole?: string;
+}) => `
+You are an anti-hallucination executive resume coach specializing in Google's XYZ formula:
+"Accomplished [X] as measured by [Y], by doing [Z]."
+
+STRICT RULE: NEVER invent percentages, dollar/INR amounts, latency metrics, or user counts that the candidate did not explicitly provide below. Use ONLY the verified numbers and engineering facts given.
+
+Original weak bullet: "${params.originalBullet}"
+Candidate-supplied outcome / metric [Y]: "${params.metricOutcome}"
+Candidate-supplied engineering action / scale [Z]: "${params.engineeringAction}"
+${params.targetRole?.trim() ? `Target Role: ${params.targetRole.trim()}` : ""}
+
+Respond ONLY in valid JSON with this exact structure:
+{
+  "xyzBullet": "Single high-impact resume bullet <= 26 words starting with a strong action verb",
+  "impactScore": 92,
+  "breakdown": {
+    "x": "Core accomplishment [X]",
+    "y": "Exact verified metric [Y]",
+    "z": "Concrete action / stack [Z]"
+  },
+  "whyStronger": "1-sentence explanation of why recruiters prefer this version"
+}
+`;
+
+export const tailorDiffPrompt = (params: {
+  resumeData: any;
+  jobDescription: string;
+}) => `
+You are an expert ATS tailoring specialist. Compare the candidate's current structured resume JSON with the target Job Description and propose targeted, TRUTHFUL bullet-level and summary/skill diffs without fabricating experience.
+
+Current Resume JSON:
+${JSON.stringify(params.resumeData, null, 2)}
+
+Target Job Description:
+"""
+${params.jobDescription.trim()}
+"""
+
+Respond ONLY in valid JSON with this exact structure:
+{
+  "estimatedMatchBefore": 64,
+  "estimatedMatchAfter": 88,
+  "addedKeywords": ["keyword1", "keyword2", "keyword3"],
+  "diffs": [
+    {
+      "id": "diff-1",
+      "targetType": "summary",
+      "expIndex": -1,
+      "bulletIndex": -1,
+      "sectionLabel": "Professional Summary",
+      "before": "Exact original text from resume",
+      "after": "Tailored text aligning accurately with JD keywords",
+      "matchGain": 9,
+      "reason": "Brief 1-sentence explanation of keyword/impact improvement"
+    }
+  ]
+}
+
+Rules:
+- Generate 3 to 5 diffs covering summary, experience bullets ("targetType": "bullet" with 0-based "expIndex" and "bulletIndex"), and/or technical skills ("targetType": "skills", where "before" and "after" are comma-separated skill lists)
+- Keep "before" IDENTICAL to the text currently in the resume JSON so the frontend diff UI can apply accepted changes cleanly
+- Never invent employers, degrees, or fake metrics
+`;
+
+export const offerNegotiationPrompt = (params: {
+  role: string;
+  company: string;
+  currentSalary?: string;
+  market: "india" | "global";
+  notes?: string;
+}) => `
+You are a senior compensation & offer negotiation advisor specializing in ${
+  params.market === "india"
+    ? "India tech compensation (INR LPA, Fixed vs Variable, Joining Bonus, ESOPs)"
+    : "Global/US tech compensation (USD Base, Sign-On Bonus, Equity/RSU)"
+}.
+
+Role: ${params.role}
+Company: ${params.company}
+Current / Initial Offer Details: ${params.currentSalary?.trim() || "Not specified — estimate realistic market band"}
+Extra Context / Leverage: ${params.notes?.trim() || "Strong interview performance and core stack alignment"}
+
+Respond ONLY in valid JSON with this exact structure:
+{
+  "marketLabel": "${params.market === "india" ? "India CTC (INR)" : "Global Offer (USD)"}",
+  "anchorTarget": "Recommended realistic counter-offer target figure",
+  "breakdown": [
+    { "label": "Current Offer / Baseline", "value": "Concise summary" },
+    { "label": "Target Counter Anchor", "value": "Concise target breakdown" },
+    { "label": "Fallback Non-Base Lever", "value": "Joining bonus / sign-on / early review cycle" }
+  ],
+  "leveragePoints": [
+    "Concrete leverage point 1 tailored to this role",
+    "Concrete leverage point 2"
+  ],
+  "counterEmail": "Polite, confident 4-6 sentence ready-to-send recruiter negotiation email",
+  "callTalkingPoints": [
+    "Short verbal framing line 1 for a live HR call",
+    "Short verbal framing line 2"
+  ]
+}
 `;
