@@ -42,7 +42,7 @@ services:
       - key: Razorpay_Secret
         sync: false
       - key: RAZORPAY_WEBHOOK_SECRET
-        sync: false
+        generateValue: true
       - key: FRONTEND_URL
         sync: false
 
@@ -66,4 +66,6 @@ services:
       - key: VITE_SERVER_URL
         sync: false
       - key: VITE_GOOGLE_CLIENT_ID
+        sync: false
+      - key: VITE_RAZORPAY_KEY
         sync: false
