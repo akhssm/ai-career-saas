@@ -1,8 +1,13 @@
 import axios from "axios";
 
-const ML_SERVICE_URL = (
-  process.env.ML_SERVICE_URL || "http://127.0.0.1:8001"
-).replace(/\/+$/, "");
+const rawMlUrl = (process.env.ML_SERVICE_URL || "http://127.0.0.1:8001")
+  .trim()
+  .replace(/\/+$/, "");
+const ML_SERVICE_URL = /^https?:\/\//i.test(rawMlUrl)
+  ? rawMlUrl
+  : rawMlUrl.includes(":")
+  ? `http://${rawMlUrl}`
+  : `https://${rawMlUrl}`;
 
 async function postMl<T>(path: string, payload: unknown): Promise<T | null> {
   try {
