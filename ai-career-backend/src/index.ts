@@ -10,6 +10,7 @@ import historyRoutes from "./routes/history.js";
 import applicationRoutes from "./routes/application.js";
 import shareRoutes from "./routes/share.js";
 import { razorpayWebhook } from "./controllers/payment.js";
+import { prewarmGoogleCerts } from "./config/googleconfig.js";
 
 dotenv.config();
 
@@ -101,4 +102,5 @@ app.use("/api", async (_req, res, next) => {
 
 app.listen(port, () => {
   console.log(`Server is running on port ${port}`);
+  prewarmGoogleCerts();
 });

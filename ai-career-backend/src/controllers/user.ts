@@ -1,6 +1,6 @@
 import axios from "axios";
 import jwt from "jsonwebtoken";
-import { createOAuth2Client } from "../config/googleconfig.js";
+import { createOAuth2Client, idTokenVerifier } from "../config/googleconfig.js";
 import TryCatch from "../middlewares/trycatch.js";
 import { AuthenticatedRequest } from "../middlewares/isAuth.js";
 import User, { IUser } from "../models/User.js";
@@ -118,14 +118,13 @@ export const loginUser = TryCatch(async (req, res) => {
 
   const client = createOAuth2Client();
   const googleRes = await client.getToken(code);
-  client.setCredentials(googleRes.tokens);
 
   let email = "";
   let name = "";
   let picture = "";
 
   if (googleRes.tokens.id_token && process.env.GOOGLE_CLIENT_ID) {
-    const ticket = await client.verifyIdToken({
+    const ticket = await idTokenVerifier.verifyIdToken({
       idToken: googleRes.tokens.id_token,
       audience: process.env.GOOGLE_CLIENT_ID,
     });

@@ -56,6 +56,8 @@ export const AppProvider = ({ children }: AppProps) => {
   const fetchUser = useCallback(async () => {
     const token = localStorage.getItem("token");
     if (!token) {
+      // Silently pre-warm sleeping Render backend while visitor browses Home/Login
+      fetch(`${server}/health`, { mode: "cors" }).catch(() => {});
       setLoading(false);
       return;
     }

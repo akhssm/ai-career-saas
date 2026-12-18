@@ -9,4 +9,9 @@ export function createOAuth2Client() {
   return new google.auth.OAuth2(clientId, clientSecret, "postmessage");
 }
 
-export const oauth2client = createOAuth2Client();
+// Shared read-only verifier retains Google's JWKS public certificate cache in memory.
+export const idTokenVerifier = createOAuth2Client();
+
+export function prewarmGoogleCerts() {
+  idTokenVerifier.getFederatedSignonCertsAsync().catch(() => {});
+}
